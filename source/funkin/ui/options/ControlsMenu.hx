@@ -221,7 +221,8 @@ class ControlsMenu extends Page<OptionsState.OptionsMenuPageName>
         }
       case Gamepad(id):
         {
-          buttonUsedToEnterPrompt = FlxG.gamepads.getByID(id).firstJustPressedID();
+          var gamepad = FlxG.gamepads.getByID(id);
+          buttonUsedToEnterPrompt = (gamepad != null) ? gamepad.firstJustPressedID() : null;
         }
     }
 
@@ -319,7 +320,8 @@ class ControlsMenu extends Page<OptionsState.OptionsMenuPageName>
           }
         case Gamepad(id):
           {
-            var button = FlxG.gamepads.getByID(id).firstJustReleasedID();
+            var gamepad = FlxG.gamepads.getByID(id);
+            var button = (gamepad != null) ? gamepad.firstJustReleasedID() : FlxGamepadInputID.NONE;
             if (button != NONE && button != buttonUsedToEnterPrompt)
             {
               if (button != BACK) onInputSelect(button);
@@ -356,7 +358,8 @@ class ControlsMenu extends Page<OptionsState.OptionsMenuPageName>
           }
         case Gamepad(id):
           {
-            var button = FlxG.gamepads.getByID(id).firstJustReleasedID();
+            var gamepad = FlxG.gamepads.getByID(id);
+            var button = (gamepad != null) ? gamepad.firstJustReleasedID() : FlxGamepadInputID.NONE;
             if (button == BACK) closePopup();
 
             var key = FlxG.keys.firstJustReleased();
@@ -378,7 +381,8 @@ class ControlsMenu extends Page<OptionsState.OptionsMenuPageName>
         }
       case Gamepad(id):
         {
-          var buttonJustReleased:Int = FlxG.gamepads.getByID(id).firstJustReleasedID();
+          var gamepad = FlxG.gamepads.getByID(id);
+          var buttonJustReleased:Int = (gamepad != null) ? gamepad.firstJustReleasedID() : FlxGamepadInputID.NONE;
           if (buttonJustReleased != NONE && buttonJustReleased == buttonUsedToEnterPrompt)
           {
             buttonUsedToEnterPrompt = null;

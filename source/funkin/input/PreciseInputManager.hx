@@ -12,6 +12,9 @@ import flixel.input.keyboard.FlxKeyList;
 import flixel.util.FlxSignal.FlxTypedSignal;
 import funkin.play.notes.NoteDirection;
 import funkin.util.FlxGamepadUtil;
+import funkin.util.InputUtil;
+import funkin.util.TutorialInputDebugLog;
+import funkin.input.Controls.Device;
 import haxe.Int64;
 import lime.ui.Gamepad as LimeGamepad;
 import lime.ui.GamepadAxis as LimeGamepadAxis;
@@ -80,6 +83,14 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
       onButtonUp:LimeGamepadButton->Int64->Void
     }>;
 
+  // --- Input debug (for tutorial / comparing raw vs bound) ---
+  var _debugHasPreciseKeyEvents:Bool = false;
+  var _debugLastRawKey:Int = -1;
+  var _debugLastRawKeyAccepted:Bool = false;
+  var _debugLastRawButton:Int = -1;
+  var _debugLastRawGamepadId:Int = -1;
+  var _debugLastRawButtonAccepted:Bool = false;
+
   public function new()
   {
     super(PreciseInputList.new);
@@ -99,11 +110,21 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
     _dirPressTimestamps = new Map<NoteDirection, Int64>();
     _dirReleaseTimestamps = new Map<NoteDirection, Int64>();
 
-    // Keyboard
-    FlxG.stage.removeEventListener(KeyboardEvent.KEY_DOWN, onKeyDown);
-    FlxG.stage.removeEventListener(KeyboardEvent.KEY_UP, onKeyUp);
-    FlxG.stage.application.window.onKeyDownPrecise.add(handleKeyDown);
-    FlxG.stage.application.window.onKeyUpPrecise.add(handleKeyUp);
+    // Keyboard (Lime 8.3.1 may lack onKeyDownPrecise; fallback to onKeyDown/onKeyUp)
+    FlxG.stage.removeEventListener(KeyboardEvent.KEY_DOWN, onKeyDownFallback);
+    FlxG.stage.removeEventListener(KeyboardEvent.KEY_UP, onKeyUpFallback);
+    var w = FlxG.stage.application.window;
+    _debugHasPreciseKeyEvents = Reflect.hasField(w, "onKeyDownPrecise");
+    if (_debugHasPreciseKeyEvents)
+    {
+      Reflect.field(w, "onKeyDownPrecise").add(handleKeyDown);
+      Reflect.field(w, "onKeyUpPrecise").add(handleKeyUp);
+    }
+    else
+    {
+      FlxG.stage.addEventListener(KeyboardEvent.KEY_DOWN, onKeyDownFallback);
+      FlxG.stage.addEventListener(KeyboardEvent.KEY_UP, onKeyUpFallback);
+    }
 
     preventDefaultKeys = getPreventDefaultKeys();
 
@@ -144,7 +165,6 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
    *
    * @return Int64
    */
-  @:access(lime._internal.backend.native.NativeCFFI)
   public static function getCurrentTimestamp():Int64
   {
     #if html5
@@ -153,9 +173,7 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
     // See https://web.dev/coop-coep to enable headers which allow for more precise timestamps.
     return haxe.Int64.fromFloat(js.Browser.window.performance.now()) * NS_PER_MS;
     #elseif cpp
-    // NOTE: If the game hard crashes on this line, rebuild Lime!
-    // `lime rebuild windows -clean`
-    return lime._internal.backend.native.NativeCFFI.lime_sdl_get_ticks() * NS_PER_MS;
+    return haxe.Int64.ofInt(lime.system.System.getTimer()) * NS_PER_MS;
     #else
     throw "Eric didn't implement precise timestamps on this platform!";
     #end
@@ -196,8 +214,11 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
       onButtonDown: handleButtonDown.bind(gamepad),
       onButtonUp: handleButtonUp.bind(gamepad)
     };
-    limeGamepad.onButtonDownPrecise.add(callbacks.onButtonDown);
-    limeGamepad.onButtonUpPrecise.add(callbacks.onButtonUp);
+    if (Reflect.hasField(limeGamepad, "onButtonDownPrecise"))
+    {
+      Reflect.field(limeGamepad, "onButtonDownPrecise").add(callbacks.onButtonDown);
+      Reflect.field(limeGamepad, "onButtonUpPrecise").add(callbacks.onButtonUp);
+    }
 
     for (noteDirection in DIRECTIONS)
     {
@@ -288,6 +309,10 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
   function handleKeyDown(keyCode:KeyCode, _:KeyModifier, timestamp:Int64):Void
   {
     var key:FlxKey = convertKeyCode(keyCode);
+    _debugLastRawKey = key;
+    var accepted = (_keyList.indexOf(key) != -1);
+    _debugLastRawKeyAccepted = accepted;
+    TutorialInputDebugLog.logOsKey(cast keyCode, InputUtil.format(key, Device.Keys), accepted);
     if (_keyList.indexOf(key) == -1) return;
 
     // TODO: Remove this line with SDL3 when timestamps change meaning.
@@ -299,12 +324,14 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
 
     if (getInputByKey(key)?.justPressed ?? false)
     {
+      var dir = getDirectionForKey(key);
+      TutorialInputDebugLog.logGameAccepted(InputUtil.format(key, Device.Keys), dir);
       onInputPressed.dispatch({
-        noteDirection: getDirectionForKey(key),
+        noteDirection: dir,
         timestamp: timestamp,
         keyCode: keyCode
       });
-      _dirPressTimestamps.set(getDirectionForKey(key), timestamp);
+      _dirPressTimestamps.set(dir, timestamp);
     }
   }
 
@@ -330,11 +357,55 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
     }
   }
 
+  function onKeyDownFallback(e:KeyboardEvent):Void
+  {
+    var keyCode:KeyCode = cast e.keyCode;
+    var key:FlxKey = convertKeyCode(keyCode);
+    _debugLastRawKey = key;
+    var accepted = (_keyList.indexOf(key) != -1);
+    _debugLastRawKeyAccepted = accepted;
+    TutorialInputDebugLog.logOsKey(e.keyCode, InputUtil.format(key, Device.Keys), accepted);
+    if (_keyList.indexOf(key) == -1) return;
+    var timestamp = getCurrentTimestamp();
+    updateKeyStates(key, true);
+    if (getInputByKey(key)?.justPressed ?? false)
+    {
+      var dir = getDirectionForKey(key);
+      TutorialInputDebugLog.logGameAccepted(InputUtil.format(key, Device.Keys), dir);
+      onInputPressed.dispatch({
+        noteDirection: dir,
+        timestamp: timestamp,
+        keyCode: keyCode
+      });
+      _dirPressTimestamps.set(dir, timestamp);
+    }
+  }
+
+  function onKeyUpFallback(e:KeyboardEvent):Void
+  {
+    var keyCode:KeyCode = cast e.keyCode;
+    var key:FlxKey = convertKeyCode(keyCode);
+    if (_keyList.indexOf(key) == -1) return;
+    var timestamp = getCurrentTimestamp();
+    updateKeyStates(key, false);
+    if (getInputByKey(key)?.justReleased ?? false)
+    {
+      onInputReleased.dispatch({
+        noteDirection: getDirectionForKey(key),
+        timestamp: timestamp,
+        keyCode: keyCode
+      });
+      _dirReleaseTimestamps.set(getDirectionForKey(key), timestamp);
+    }
+  }
+
   function handleButtonDown(gamepad:FlxGamepad, button:LimeGamepadButton, timestamp:Int64):Void
   {
     var buttonId:FlxGamepadInputID = FlxGamepadUtil.getInputID(gamepad, button);
-
+    _debugLastRawButton = buttonId;
+    _debugLastRawGamepadId = gamepad.id;
     var buttonListEntry = _buttonList.get(gamepad.id);
+    _debugLastRawButtonAccepted = (buttonListEntry != null && buttonListEntry.indexOf(buttonId) != -1);
     if (buttonListEntry == null || buttonListEntry.indexOf(buttonId) == -1) return;
 
     // TODO: Remove this line with SDL3 when timestamps change meaning.
@@ -386,8 +457,40 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
     }
   }
 
+  /** Debug: whether the window has onKeyDownPrecise (if false, keyboard may never reach this manager). */
+  public function getDebugHasPreciseKeyEvents():Bool return _debugHasPreciseKeyEvents;
+
+  /** Debug: last key that triggered handleKeyDown (FlxKey). -1 if none. */
+  public function getDebugLastRawKey():Int return _debugLastRawKey;
+
+  /** Debug: whether that key was in the bound list (accepted). */
+  public function getDebugLastRawKeyAccepted():Bool return _debugLastRawKeyAccepted;
+
+  /** Debug: last gamepad button that triggered handleButtonDown. -1 if none. */
+  public function getDebugLastRawButton():Int return _debugLastRawButton;
+
+  /** Debug: gamepad id for that button. */
+  public function getDebugLastRawGamepadId():Int return _debugLastRawGamepadId;
+
+  /** Debug: whether that button was in the bound list (accepted). */
+  public function getDebugLastRawButtonAccepted():Bool return _debugLastRawButtonAccepted;
+
+  /** Debug: number of keys bound for note directions. */
+  public function getDebugBoundKeyCount():Int return _keyList.length;
+
+  /** Debug: copy of bound key list for display. */
+  public function getDebugBoundKeys():Array<FlxKey> return _keyList.copy();
+
+  /** Debug: copy of bound buttons for a gamepad, or empty. */
+  public function getDebugBoundButtons(gamepadId:Int):Array<FlxGamepadInputID>
+  {
+    var entry = _buttonList.get(gamepadId);
+    return entry != null ? entry.copy() : [];
+  }
+
   function clearKeys():Void
   {
+    _keyList = [];
     _keyListArray = [];
     _keyListMap.clear();
     _keyListDir.clear();
@@ -395,6 +498,8 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
 
   function clearButtons():Void
   {
+    _buttonList = new Map();
+    _buttonListMap = new Map();
     _buttonListArray = [];
     _buttonListDir.clear();
 
@@ -402,8 +507,11 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
     {
       var callbacks = _deviceBinds.get(gamepad);
       var limeGamepad = FlxGamepadUtil.getLimeGamepad(gamepad);
-      limeGamepad.onButtonDownPrecise.remove(callbacks.onButtonDown);
-      limeGamepad.onButtonUpPrecise.remove(callbacks.onButtonUp);
+      if (Reflect.hasField(limeGamepad, "onButtonDownPrecise"))
+      {
+        Reflect.field(limeGamepad, "onButtonDownPrecise").remove(callbacks.onButtonDown);
+        Reflect.field(limeGamepad, "onButtonUpPrecise").remove(callbacks.onButtonUp);
+      }
     }
     _deviceBinds.clear();
   }
@@ -411,8 +519,17 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
   public override function destroy():Void
   {
     // Keyboard
-    FlxG.stage.application.window.onKeyDownPrecise.remove(handleKeyDown);
-    FlxG.stage.application.window.onKeyUpPrecise.remove(handleKeyUp);
+    var w = FlxG.stage.application.window;
+    if (_debugHasPreciseKeyEvents && Reflect.hasField(w, "onKeyDownPrecise"))
+    {
+      Reflect.field(w, "onKeyDownPrecise").remove(handleKeyDown);
+      Reflect.field(w, "onKeyUpPrecise").remove(handleKeyUp);
+    }
+    else
+    {
+      FlxG.stage.removeEventListener(KeyboardEvent.KEY_DOWN, onKeyDownFallback);
+      FlxG.stage.removeEventListener(KeyboardEvent.KEY_UP, onKeyUpFallback);
+    }
 
     clearKeys();
     clearButtons();
