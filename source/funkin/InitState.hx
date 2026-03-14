@@ -202,11 +202,11 @@ class InitState extends FlxState
       #if android
       FlxG.signals.focusLost.add(function()
       {
-        WindowUtil.setVSyncMode(lime.ui.WindowVSyncMode.OFF);
+        WindowUtil.setVSyncMode(funkin.compat.WindowVSyncMode.OFF);
       });
       FlxG.signals.focusGained.add(function()
       {
-        WindowUtil.setVSyncMode(lime.ui.WindowVSyncMode.OFF);
+        WindowUtil.setVSyncMode(funkin.compat.WindowVSyncMode.OFF);
       });
       #end
 
@@ -413,6 +413,12 @@ class InitState extends FlxState
     var params:CLIParams = CLIUtil.processArgs();
     trace('Command line args: ${params}');
 
+    if (params.autoNoteTest)
+    {
+      funkin.play.PlayState.autoNoteTestRequested = true;
+      startSong('tutorial', 'normal');
+      return;
+    }
     if (params.chart.shouldLoadChart)
     {
       #if FEATURE_CHART_EDITOR

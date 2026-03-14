@@ -87,6 +87,9 @@ class GRhythmUtil
       note.tooEarly = false;
       note.hasMissed = true;
       note.mayHit = false;
+      // #region agent log
+      if (isControlled) TutorialInputDebugLog.agentLog("H5", "GRhythmUtil.processWindow", "note marked hasMissed", {strumTime: note.strumTime, songPos: inUseConductor.songPosition, windowEnd: windowEnd});
+      // #endregion agent log
       if (note.holdNoteSprite != null) note.holdNoteSprite.missedNote = true;
       return {botplayHit: false, cont: true};
     }

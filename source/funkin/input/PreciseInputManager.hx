@@ -312,6 +312,9 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
     _debugLastRawKey = key;
     var accepted = (_keyList.indexOf(key) != -1);
     _debugLastRawKeyAccepted = accepted;
+    // #region agent log
+    TutorialInputDebugLog.agentLog("H1", "PreciseInputManager.handleKeyDown", "OS key (precise)", {keyCode: cast keyCode, key: cast key, accepted: accepted, boundCount: _keyList.length});
+    // #endregion agent log
     TutorialInputDebugLog.logOsKey(cast keyCode, InputUtil.format(key, Device.Keys), accepted);
     if (_keyList.indexOf(key) == -1) return;
 
@@ -325,6 +328,9 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
     if (getInputByKey(key)?.justPressed ?? false)
     {
       var dir = getDirectionForKey(key);
+      // #region agent log
+      TutorialInputDebugLog.agentLog("H2", "PreciseInputManager.handleKeyDown", "dispatch to queue", {direction: dir.name});
+      // #endregion agent log
       TutorialInputDebugLog.logGameAccepted(InputUtil.format(key, Device.Keys), dir);
       onInputPressed.dispatch({
         noteDirection: dir,
@@ -364,6 +370,9 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
     _debugLastRawKey = key;
     var accepted = (_keyList.indexOf(key) != -1);
     _debugLastRawKeyAccepted = accepted;
+    // #region agent log
+    TutorialInputDebugLog.agentLog("H1", "PreciseInputManager.onKeyDownFallback", "OS key (fallback)", {keyCode: e.keyCode, key: cast key, accepted: accepted, boundCount: _keyList.length});
+    // #endregion agent log
     TutorialInputDebugLog.logOsKey(e.keyCode, InputUtil.format(key, Device.Keys), accepted);
     if (_keyList.indexOf(key) == -1) return;
     var timestamp = getCurrentTimestamp();
@@ -371,6 +380,9 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
     if (getInputByKey(key)?.justPressed ?? false)
     {
       var dir = getDirectionForKey(key);
+      // #region agent log
+      TutorialInputDebugLog.agentLog("H2", "PreciseInputManager.onKeyDownFallback", "dispatch to queue", {direction: dir.name});
+      // #endregion agent log
       TutorialInputDebugLog.logGameAccepted(InputUtil.format(key, Device.Keys), dir);
       onInputPressed.dispatch({
         noteDirection: dir,

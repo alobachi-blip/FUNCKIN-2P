@@ -1,6 +1,10 @@
 package funkin.util;
 
 import funkin.play.notes.NoteDirection;
+import haxe.Json;
+#if sys
+import sys.io.File;
+#end
 
 /**
  * When debug server is attached, traces keyboard input in Tutorial mode
@@ -10,6 +14,33 @@ import funkin.play.notes.NoteDirection;
 class TutorialInputDebugLog
 {
   public static var enabled:Bool = false;
+
+  // #region agent log
+  #if (sys && debug)
+  public static function agentLog(hypothesisId:String, location:String, message:String, data:Dynamic):Void
+  {
+    try
+    {
+      var payload = {
+        sessionId: "3303b4",
+        runId: "run1",
+        hypothesisId: hypothesisId,
+        location: location,
+        message: message,
+        data: data,
+        timestamp: Std.int(Date.now().getTime())
+      };
+      var path = "debug-3303b4.log";
+      var f = File.append(path, false);
+      f.writeString(Json.stringify(payload) + "\n");
+      f.close();
+    }
+    catch (_:Dynamic) {}
+  }
+  #else
+  public static inline function agentLog(hypothesisId:String, location:String, message:String, data:Dynamic):Void {}
+  #end
+  // #endregion agent log
 
   /** Call when OS delivers a key event (before game accepts/rejects). */
   public static function logOsKey(keyCode:Int, keyName:String, acceptedByGame:Bool):Void

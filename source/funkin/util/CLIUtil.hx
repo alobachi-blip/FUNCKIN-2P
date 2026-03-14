@@ -65,6 +65,8 @@ class CLIUtil
         switch (arg)
         {
           // Flags
+          case '--auto-note-test':
+            result.autoNoteTest = true;
           case '-h' | '--help':
             printUsage();
           case '-v' | '--version':
@@ -131,14 +133,14 @@ class CLIUtil
 
   static function printUsage():Void
   {
-    trace('Usage: Funkin.exe [--chart <chart>] [--stage <stage>] [--song <song>] [--help] [--version]');
+    trace('Usage: Funkin.exe [--auto-note-test] [--chart <chart>] [--stage <stage>] [--song <song>] [--help] [--version]');
   }
 
   static function buildDefaultParams():CLIParams
   {
     return {
       args: [],
-
+      autoNoteTest: false,
       chart: {
         shouldLoadChart: false,
         chartPath: null
@@ -180,7 +182,10 @@ class CLIUtil
 typedef CLIParams =
 {
   var args:Array<String>;
-
+  /**
+   * When true, start Tutorial and run automated note-hit test then exit (for CI/debug).
+   */
+  var autoNoteTest:Bool;
   var chart:CLIChartParams;
   var stage:CLIStageParams;
   var song:CLISongParams;

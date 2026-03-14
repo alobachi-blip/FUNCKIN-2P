@@ -197,6 +197,15 @@ class PlayState extends MusicBeatSubState
   static var lastParams:Null<PlayStateParams>;
 
   /**
+   * Set by InitState when launched with --auto-note-test; PlayState enables auto-inject and timer.
+   */
+  public static var autoNoteTestRequested:Bool = false;
+  /**
+   * Set when auto-note-test calls endSong(); ResultState uses this to exit the process.
+   */
+  public static var _autoNoteTestExitRequested:Bool = false;
+
+  /**
    * PUBLIC INSTANCE VARIABLES
    * Public instance variables should be used for information that must be reset or dereferenced
    * every time the state is changed, but may need to be accessed externally.
@@ -483,6 +492,12 @@ class PlayState extends MusicBeatSubState
 
   /** Input debug overlay (tutorial only): keyboard/gamepad received vs bound, queue size. */
   var inputDebugText:Null<FlxText> = null;
+
+  var _agentLogStartDone:Bool = false;
+  var _autoNoteTest:Bool = false;
+  var _autoNoteTestFrameCount:Int = 0;
+  /** Number of scoreable goodNoteHit in this auto-note-test run; we end after this reaches threshold. */
+  var _autoNoteTestHitCount:Int = 0;
 
   /**
    * If we just unpaused the game, we shouldn't be able to pause again for one frame.
@@ -792,6 +807,11 @@ class PlayState extends MusicBeatSubState
     overrideMusic = params.overrideMusic ?? false;
     previousCameraFollowPoint = params.cameraFollowPoint;
     mirrorSongData = params.mirrored ?? false;
+    if (autoNoteTestRequested)
+    {
+      _autoNoteTest = true;
+      autoNoteTestRequested = false;
+    }
 
     trace("Params: " + mirrorSongData + ", " + isBotPlayMode + ", versusMode: " + versusMode);
 
@@ -1360,12 +1380,75 @@ class PlayState extends MusicBeatSubState
 
     processSongEvents();
 
+    // Update player note hit window state (mayHit/hasMissed) before processing input,
+    // so getNotesMayHit() sees current-frame state and notes in window can be hit.
+    if (!isInCutscene && playerStrumline.notes != null)
+    {
+      for (note in playerStrumline.notes.members)
+      {
+        if (note != null && note.alive) GRhythmUtil.processWindow(note, !isBotPlayMode);
+      }
+    }
+
+    // #region agent log – debug: inject synthetic note hit (no real keyboard)
+    #if FEATURE_DEBUG_FUNCTIONS
+    if (!isInCutscene && !disableKeys && !isBotPlayMode && FlxG.keys.justPressed.ZERO)
+    {
+      var notesInRange = playerStrumline.getNotesMayHit();
+      if (notesInRange.length > 0)
+      {
+        var first = notesInRange[0];
+        inputPressQueue.push({
+          noteDirection: first.direction,
+          timestamp: PreciseInputManager.getCurrentTimestamp(),
+          keyCode: 0
+        });
+      }
+    }
+    #end
+    // #endregion agent log
+
+    // Auto-note-test: inject synthetic hits every few frames; end after N scoreable hits or 90s max.
+    if (_autoNoteTest && !isInCutscene && !isBotPlayMode && Conductor.instance.songPosition > 0 && playerStrumline.notes != null)
+    {
+      _autoNoteTestFrameCount++;
+      if (_autoNoteTestFrameCount % 3 == 0)
+      {
+        var notesInRange = playerStrumline.getNotesMayHit();
+        if (notesInRange.length > 0)
+        {
+          var first = notesInRange[0];
+          inputPressQueue.push({
+            noteDirection: first.direction,
+            timestamp: PreciseInputManager.getCurrentTimestamp(),
+            keyCode: 0
+          });
+        }
+      }
+      var minHits:Int = 5;
+      var maxMs:Float = 90000;
+      if (_autoNoteTestHitCount >= minHits || Conductor.instance.songPosition >= maxMs)
+      {
+        _autoNoteTest = false;
+        _autoNoteTestExitRequested = true;
+        endSong();
+      }
+    }
+
     // Handle keybinds.
     processInputQueue();
     if (!isInCutscene && !disableKeys) debugKeyShit();
     if (isInCutscene && !disableKeys) handleCutsceneKeys(elapsed);
 
     updateInputDebugOverlay();
+
+    // #region agent log
+    if (!_agentLogStartDone && currentSong != null)
+    {
+      _agentLogStartDone = true;
+      TutorialInputDebugLog.agentLog("START", "PlayState.update", "song started", {songId: currentSong.id});
+    }
+    // #endregion agent log
 
     // Moving notes into position is now done by Strumline.update().
     if (!isInCutscene) processNotes(elapsed);
@@ -2768,6 +2851,9 @@ class PlayState extends MusicBeatSubState
   {
     if (isGamePaused) return;
 
+    // #region agent log
+    TutorialInputDebugLog.agentLog("H3", "PlayState.onKeyPress", "push to queue", {direction: event.noteDirection.name, queueLenAfter: inputPressQueue.length + 1});
+    // #endregion agent log
     // Do the minimal possible work here.
     inputPressQueue.push(event);
   }
@@ -3086,6 +3172,9 @@ class PlayState extends MusicBeatSubState
      */
   function processInputQueue():Void
   {
+    // #region agent log
+    if (inputPressQueue.length > 0) TutorialInputDebugLog.agentLog("H3", "PlayState.processInputQueue", "entry", {queueLen: inputPressQueue.length, isInCutscene: isInCutscene, disableKeys: disableKeys});
+    // #endregion agent log
     if (inputPressQueue.length + inputReleaseQueue.length == 0) return;
 
     // Ignore inputs during cutscenes.
@@ -3098,6 +3187,18 @@ class PlayState extends MusicBeatSubState
 
     // Generate a list of notes within range.
     var notesInRange:Array<NoteSprite> = playerStrumline.getNotesMayHit();
+    // #region agent log
+    var dirCounts = [0, 0, 0, 0];
+    for (n in notesInRange)
+      if (n != null) dirCounts[n.direction]++;
+    TutorialInputDebugLog.agentLog("H6", "PlayState.processInputQueue", "notesInRange", {
+      total: notesInRange.length,
+      left: dirCounts[0],
+      down: dirCounts[1],
+      up: dirCounts[2],
+      right: dirCounts[3]
+    });
+    // #endregion agent log
 
     var notesByDirection:Array<Array<NoteSprite>> = [[], [], [], []];
 
@@ -3125,6 +3226,9 @@ class PlayState extends MusicBeatSubState
       if (notesInDirection.length == 0 && !isAlreadyHeld)
       #end
       {
+        // #region agent log
+        TutorialInputDebugLog.agentLog("H4", "PlayState.processInputQueue", "branch ghostMiss", {direction: input.noteDirection.name});
+        // #endregion agent log
         // Pressed a wrong key with no notes nearby.
         TutorialInputDebugLog.logGameProcessed(input.noteDirection, false);
         // Perform a ghost miss (anti-spam).
@@ -3136,6 +3240,9 @@ class PlayState extends MusicBeatSubState
       }
     else if (notesInDirection.length == 0)
     {
+      // #region agent log
+      TutorialInputDebugLog.agentLog("H4", "PlayState.processInputQueue", "branch noNoteNoPenalty", {direction: input.noteDirection.name});
+      // #endregion agent log
       TutorialInputDebugLog.logGameProcessed(input.noteDirection, false);
       // Press a key with no penalty.
 
@@ -3150,6 +3257,9 @@ class PlayState extends MusicBeatSubState
       if (targetNote == null) targetNote = notesInDirection[0];
       if (targetNote == null) continue;
 
+      // #region agent log
+      TutorialInputDebugLog.agentLog("H4", "PlayState.processInputQueue", "branch goodNoteHit", {direction: input.noteDirection.name});
+      // #endregion agent log
       TutorialInputDebugLog.logGameProcessed(input.noteDirection, true);
       // Judge and hit the note.
       // trace('Hit note! ${targetNote.noteData}');
@@ -3199,6 +3309,15 @@ class PlayState extends MusicBeatSubState
     var score = Scoring.scoreNote(noteDiff);
     var daRating = Scoring.judgeNote(noteDiff);
 
+    // #region agent log
+    TutorialInputDebugLog.agentLog("H4", "PlayState.goodNoteHit", "judge", {
+      noteDiff: noteDiff,
+      daRating: daRating,
+      score: score,
+      scoreable: note.scoreable
+    });
+    // #endregion agent log
+
     var healthChange = 0.0;
     var isComboBreak = false;
     switch (daRating)
@@ -3236,6 +3355,7 @@ class PlayState extends MusicBeatSubState
       Highscore.tallies.totalNotesHit++;
       applyScore(event.score, event.judgement, event.healthChange, event.isComboBreak);
       popUpScore(event.judgement);
+      if (_autoNoteTest) _autoNoteTestHitCount++;
     }
   }
 
@@ -3523,6 +3643,11 @@ class PlayState extends MusicBeatSubState
      */
   public function endSong(rightGoddamnNow:Bool = false):Void
   {
+    if (_autoNoteTest)
+    {
+      _autoNoteTestExitRequested = true;
+      _autoNoteTest = false;
+    }
     if (FlxG.sound.music != null) FlxG.sound.music.volume = 0;
     if (vocals != null) vocals.volume = 0;
     mayPauseGame = false;

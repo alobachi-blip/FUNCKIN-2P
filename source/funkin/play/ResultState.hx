@@ -558,6 +558,14 @@ class ResultState extends MusicBeatSubState
 
     refresh();
 
+    #if sys
+    if (PlayState._autoNoteTestExitRequested)
+    {
+      PlayState._autoNoteTestExitRequested = false;
+      new FlxTimer().start(1.0, (_) -> Sys.exit(0));
+    }
+    #end
+
     super.create();
   }
 
