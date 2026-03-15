@@ -26,11 +26,11 @@ def main():
         os.path.dirname(__file__), "..", "assets", "preload", "images", "mainmenu", "versus.png"
     )
 
-    img = Image.open(inp).convert("RGB")
+    img = Image.open(inp).convert("RGBA")
     w, h = img.size
     pix = img.load()
 
-    # 6 equal rows (top to bottom: selected 1,2,3 then idle 1,2,3)
+    # 6 equal rows (top to bottom: selected 1,2,3 then idle 1,2,3) — 塗黑座標數字區
     row_height = h / 6
     for i in range(6):
         y_start = int(i * row_height)
@@ -39,7 +39,14 @@ def main():
         for y in range(strip_start, y_end):
             if y < h:
                 for x in range(w):
-                    pix[x, y] = (0, 0, 0)
+                    pix[x, y] = (0, 0, 0, 255)
+
+    # 去背：純黑或接近黑的像素改為透明
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = pix[x, y]
+            if r <= 15 and g <= 15 and b <= 15:
+                pix[x, y] = (0, 0, 0, 0)
 
     img.save(out)
     print("Saved:", os.path.abspath(out))
