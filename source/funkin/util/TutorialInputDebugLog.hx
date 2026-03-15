@@ -2,6 +2,7 @@ package funkin.util;
 
 import funkin.play.notes.NoteDirection;
 import haxe.Json;
+import haxe.io.Path;
 #if sys
 import sys.io.File;
 #end
@@ -38,7 +39,7 @@ class TutorialInputDebugLog
     catch (_:Dynamic) {}
   }
 
-  /** Debug session: write NDJSON to debug-f20087.log (session f20087). */
+  /** Debug session: write NDJSON to debug-f20087.log next to the running exe (session f20087). */
   public static function debugSessionLog(hypothesisId:String, location:String, message:String, data:Dynamic):Void
   {
     try
@@ -52,11 +53,27 @@ class TutorialInputDebugLog
         data: data,
         timestamp: Std.int(Date.now().getTime())
       };
-      var f = File.append("debug-f20087.log", false);
+      var logPath = getDebugSessionLogPath();
+      var f = File.append(logPath, false);
       f.writeString(Json.stringify(payload) + "\n");
       f.close();
     }
     catch (_:Dynamic) {}
+  }
+
+  /** Log path next to the running exe so manual launch and lime test write to the same file. */
+  static function getDebugSessionLogPath():String
+  {
+    try
+    {
+      var dir = Sys.getCwd();
+      #if (sys && (cpp || neko || hl))
+      dir = haxe.io.Path.directory(Sys.executablePath());
+      #end
+      return Path.join([dir, "debug-f20087.log"]);
+    }
+    catch (_:Dynamic) {}
+    return "debug-f20087.log";
   }
   #else
   public static inline function agentLog(hypothesisId:String, location:String, message:String, data:Dynamic):Void {}
