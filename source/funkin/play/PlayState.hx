@@ -2853,6 +2853,7 @@ class PlayState extends MusicBeatSubState
 
     // #region agent log
     TutorialInputDebugLog.agentLog("H3", "PlayState.onKeyPress", "push to queue", {direction: event.noteDirection.name, queueLenAfter: inputPressQueue.length + 1});
+    TutorialInputDebugLog.debugSessionLog("H2", "PlayState.onKeyPress", "push_to_queue", {direction: event.noteDirection.name, queueLenAfter: inputPressQueue.length + 1});
     // #endregion agent log
     // Do the minimal possible work here.
     inputPressQueue.push(event);
@@ -3173,13 +3174,20 @@ class PlayState extends MusicBeatSubState
   function processInputQueue():Void
   {
     // #region agent log
-    if (inputPressQueue.length > 0) TutorialInputDebugLog.agentLog("H3", "PlayState.processInputQueue", "entry", {queueLen: inputPressQueue.length, isInCutscene: isInCutscene, disableKeys: disableKeys});
+    if (inputPressQueue.length > 0)
+    {
+      TutorialInputDebugLog.agentLog("H3", "PlayState.processInputQueue", "entry", {queueLen: inputPressQueue.length, isInCutscene: isInCutscene, disableKeys: disableKeys});
+      TutorialInputDebugLog.debugSessionLog("H2", "PlayState.processInputQueue", "entry", {queueLen: inputPressQueue.length, isInCutscene: isInCutscene, disableKeys: disableKeys});
+    }
     // #endregion agent log
     if (inputPressQueue.length + inputReleaseQueue.length == 0) return;
 
     // Ignore inputs during cutscenes.
     if (isInCutscene || disableKeys)
     {
+      // #region agent log
+      TutorialInputDebugLog.debugSessionLog("H2", "PlayState.processInputQueue", "early_return_cutscene_or_disableKeys", {isInCutscene: isInCutscene, disableKeys: disableKeys});
+      // #endregion agent log
       inputPressQueue = [];
       inputReleaseQueue = [];
       return;
@@ -3220,6 +3228,15 @@ class PlayState extends MusicBeatSubState
 
       var notesInDirection:Array<NoteSprite> = notesByDirection[input.noteDirection];
 
+      // #region agent log
+      TutorialInputDebugLog.debugSessionLog("H3", "PlayState.processInputQueue", "process_input", {
+        direction: input.noteDirection.name,
+        notesInRangeLen: notesInRange.length,
+        notesInDirectionLen: notesInDirection.length,
+        isAlreadyHeld: isAlreadyHeld
+      });
+      // #endregion agent log
+
       #if FEATURE_GHOST_TAPPING
       if ((!playerStrumline.mayGhostTap()) && notesInDirection.length == 0 && !isAlreadyHeld)
       #else
@@ -3228,6 +3245,7 @@ class PlayState extends MusicBeatSubState
       {
         // #region agent log
         TutorialInputDebugLog.agentLog("H4", "PlayState.processInputQueue", "branch ghostMiss", {direction: input.noteDirection.name});
+        TutorialInputDebugLog.debugSessionLog("H3", "PlayState.processInputQueue", "branch_ghostMiss", {direction: input.noteDirection.name});
         // #endregion agent log
         // Pressed a wrong key with no notes nearby.
         TutorialInputDebugLog.logGameProcessed(input.noteDirection, false);
@@ -3242,6 +3260,7 @@ class PlayState extends MusicBeatSubState
     {
       // #region agent log
       TutorialInputDebugLog.agentLog("H4", "PlayState.processInputQueue", "branch noNoteNoPenalty", {direction: input.noteDirection.name});
+      TutorialInputDebugLog.debugSessionLog("H3", "PlayState.processInputQueue", "branch_noNoteNoPenalty", {direction: input.noteDirection.name});
       // #endregion agent log
       TutorialInputDebugLog.logGameProcessed(input.noteDirection, false);
       // Press a key with no penalty.
@@ -3259,6 +3278,7 @@ class PlayState extends MusicBeatSubState
 
       // #region agent log
       TutorialInputDebugLog.agentLog("H4", "PlayState.processInputQueue", "branch goodNoteHit", {direction: input.noteDirection.name});
+      TutorialInputDebugLog.debugSessionLog("H3", "PlayState.processInputQueue", "branch_goodNoteHit", {direction: input.noteDirection.name});
       // #endregion agent log
       TutorialInputDebugLog.logGameProcessed(input.noteDirection, true);
       // Judge and hit the note.

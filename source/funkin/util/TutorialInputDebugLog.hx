@@ -37,8 +37,30 @@ class TutorialInputDebugLog
     }
     catch (_:Dynamic) {}
   }
+
+  /** Debug session: write NDJSON to debug-f20087.log (session f20087). */
+  public static function debugSessionLog(hypothesisId:String, location:String, message:String, data:Dynamic):Void
+  {
+    try
+    {
+      var payload = {
+        sessionId: "f20087",
+        runId: "run1",
+        hypothesisId: hypothesisId,
+        location: location,
+        message: message,
+        data: data,
+        timestamp: Std.int(Date.now().getTime())
+      };
+      var f = File.append("debug-f20087.log", false);
+      f.writeString(Json.stringify(payload) + "\n");
+      f.close();
+    }
+    catch (_:Dynamic) {}
+  }
   #else
   public static inline function agentLog(hypothesisId:String, location:String, message:String, data:Dynamic):Void {}
+  public static inline function debugSessionLog(hypothesisId:String, location:String, message:String, data:Dynamic):Void {}
   #end
   // #endregion agent log
 

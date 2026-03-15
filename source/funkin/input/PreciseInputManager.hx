@@ -325,11 +325,16 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
     // trace(timestamp);
     updateKeyStates(key, true);
 
-    if (getInputByKey(key)?.justPressed ?? false)
+    // #region agent log
+    var jp = getInputByKey(key)?.justPressed ?? false;
+    TutorialInputDebugLog.debugSessionLog("H1", "PreciseInputManager.handleKeyDown", "after_updateKeyStates", {key: cast key, justPressed: jp, willDispatch: jp});
+    // #endregion agent log
+    if (jp)
     {
       var dir = getDirectionForKey(key);
       // #region agent log
       TutorialInputDebugLog.agentLog("H2", "PreciseInputManager.handleKeyDown", "dispatch to queue", {direction: dir.name});
+      TutorialInputDebugLog.debugSessionLog("H2", "PreciseInputManager.handleKeyDown", "dispatched", {direction: dir.name});
       // #endregion agent log
       TutorialInputDebugLog.logGameAccepted(InputUtil.format(key, Device.Keys), dir);
       onInputPressed.dispatch({
@@ -377,11 +382,16 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
     if (_keyList.indexOf(key) == -1) return;
     var timestamp = getCurrentTimestamp();
     updateKeyStates(key, true);
-    if (getInputByKey(key)?.justPressed ?? false)
+    // #region agent log
+    var jp = getInputByKey(key)?.justPressed ?? false;
+    TutorialInputDebugLog.debugSessionLog("H1", "PreciseInputManager.onKeyDownFallback", "after_updateKeyStates", {key: cast key, justPressed: jp, willDispatch: jp});
+    // #endregion agent log
+    if (jp)
     {
       var dir = getDirectionForKey(key);
       // #region agent log
       TutorialInputDebugLog.agentLog("H2", "PreciseInputManager.onKeyDownFallback", "dispatch to queue", {direction: dir.name});
+      TutorialInputDebugLog.debugSessionLog("H2", "PreciseInputManager.onKeyDownFallback", "dispatched", {direction: dir.name});
       // #endregion agent log
       TutorialInputDebugLog.logGameAccepted(InputUtil.format(key, Device.Keys), dir);
       onInputPressed.dispatch({

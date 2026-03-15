@@ -33,6 +33,7 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
     if (daRating == null) daRating = "good";
 
     var rating:Null<FunkinSprite> = noteStyle.buildJudgementSprite(daRating);
+    if (rating == null) rating = noteStyle.buildJudgementSprite("good");
     if (rating == null) return;
 
     rating.zIndex = 1000;
