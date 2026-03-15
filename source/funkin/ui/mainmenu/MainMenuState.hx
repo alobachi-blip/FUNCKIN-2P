@@ -159,6 +159,16 @@ class MainMenuState extends MusicBeatState
       startExitState(() -> new StoryMenuState());
     });
 
+    createMenuItem('versus', 'mainmenu/versus', () ->
+    {
+      FlxG.signals.preStateSwitch.addOnce(() ->
+      {
+        funkin.FunkinMemory.clearFreeplay();
+        funkin.FunkinMemory.purgeCache();
+      });
+      startExitState(() -> new StoryMenuState(null, 'versus'));
+    });
+
     createMenuItem('freeplay', 'mainmenu/freeplay', function()
     {
       persistentDraw = true;
