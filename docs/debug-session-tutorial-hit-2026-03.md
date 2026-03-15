@@ -4,6 +4,8 @@
 **Session：** f20087  
 **Branch：** feature/versus-mode  
 
+**本篇摘要：** Tutorial 手動按鍵無反應 — 根因是依賴 `justPressed` 在 key-down 時已為 false；改為用 `_keysHeldFromOs` 以 OS 事件判斷「新按下」並 dispatch，修正後手動打 note 正常。另：debug display 關閉、log 改寫至 exe 同目錄。
+
 ---
 
 ## 1. 問題
@@ -64,3 +66,7 @@
 
 - Debug session log 仍保留在 `PreciseInputManager.hx`、`PlayState.hx`、`TutorialInputDebugLog.hx`。
 - 驗證通過後可依需求移除。
+
+---
+
+*文件已儲存於 repo，還原點見上方 §4。*
