@@ -310,36 +310,36 @@ class Preferences
    * If enabled, the game will utilize VSync (or adaptive VSync) on startup.
    * @default `OFF`
    */
-  public static var vsyncMode(get, set):lime.ui.WindowVSyncMode;
+  public static var vsyncMode(get, set):funkin.compat.WindowVSyncMode;
 
-  static function get_vsyncMode():lime.ui.WindowVSyncMode
+  static function get_vsyncMode():funkin.compat.WindowVSyncMode
   {
     var value = Save?.instance?.options?.vsyncMode ?? "Off";
 
     return switch (value)
     {
       case "Off":
-        lime.ui.WindowVSyncMode.OFF;
+        funkin.compat.WindowVSyncMode.OFF;
       case "On":
-        lime.ui.WindowVSyncMode.ON;
+        funkin.compat.WindowVSyncMode.ON;
       case "Adaptive":
-        lime.ui.WindowVSyncMode.ADAPTIVE;
+        funkin.compat.WindowVSyncMode.ADAPTIVE;
       default:
-        lime.ui.WindowVSyncMode.OFF;
+        funkin.compat.WindowVSyncMode.OFF;
     };
   }
 
-  static function set_vsyncMode(value:lime.ui.WindowVSyncMode):lime.ui.WindowVSyncMode
+  static function set_vsyncMode(value:funkin.compat.WindowVSyncMode):funkin.compat.WindowVSyncMode
   {
     var string;
 
     switch (value)
     {
-      case lime.ui.WindowVSyncMode.OFF:
+      case funkin.compat.WindowVSyncMode.OFF:
         string = "Off";
-      case lime.ui.WindowVSyncMode.ON:
+      case funkin.compat.WindowVSyncMode.ON:
         string = "On";
-      case lime.ui.WindowVSyncMode.ADAPTIVE:
+      case funkin.compat.WindowVSyncMode.ADAPTIVE:
         string = "Adaptive";
       default:
         string = "Off";
@@ -481,8 +481,8 @@ class Preferences
     // Apply the autoPause setting (enables automatic pausing on focus lost).
     FlxG.autoPause = Preferences.autoPause;
 
-    // Apply the debugDisplay setting (enables the FPS and RAM display).
-    setDebugDisplayMode(Preferences.debugDisplay);
+    // Apply the debugDisplay setting (enables the FPS and RAM display). Force Off to hide top-left debug overlay.
+    setDebugDisplayMode(DebugDisplayMode.Off);
     setDebugDisplayBGOpacity(Preferences.debugDisplayBGOpacity / 100);
 
     #if web

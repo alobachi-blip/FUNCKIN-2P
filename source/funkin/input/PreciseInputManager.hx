@@ -83,6 +83,9 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
       onButtonUp:LimeGamepadButton->Int64->Void
     }>;
 
+  /** Keys we've seen as down from OS key events; used to dispatch exactly once per press (avoids relying on FlxInput.justPressed which can be false if Flixel already set the key pressed). */
+  var _keysHeldFromOs:Map<Int, Bool> = [];
+
   // --- Input debug (for tutorial / comparing raw vs bound) ---
   var _debugHasPreciseKeyEvents:Bool = false;
   var _debugLastRawKey:Int = -1;
@@ -325,11 +328,15 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
     // trace(timestamp);
     updateKeyStates(key, true);
 
+    // Dispatch on first key-down from OS (don't rely on FlxInput.justPressed: Flixel may already have set key pressed so justPressed stays false).
+    var keyInt = cast key;
+    var isNewPress = !_keysHeldFromOs.exists(keyInt);
+    if (isNewPress) _keysHeldFromOs.set(keyInt, true);
     // #region agent log
     var jp = getInputByKey(key)?.justPressed ?? false;
-    TutorialInputDebugLog.debugSessionLog("H1", "PreciseInputManager.handleKeyDown", "after_updateKeyStates", {key: cast key, justPressed: jp, willDispatch: jp});
+    TutorialInputDebugLog.debugSessionLog("H1", "PreciseInputManager.handleKeyDown", "after_updateKeyStates", {key: keyInt, justPressed: jp, isNewPress: isNewPress, willDispatch: isNewPress});
     // #endregion agent log
-    if (jp)
+    if (isNewPress)
     {
       var dir = getDirectionForKey(key);
       // #region agent log
@@ -350,6 +357,7 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
   {
     var key:FlxKey = convertKeyCode(keyCode);
     if (_keyList.indexOf(key) == -1) return;
+    _keysHeldFromOs.remove(cast key);
 
     // TODO: Remove this line with SDL3 when timestamps change meaning.
     // This is because SDL3's timestamps ar e measured in nanoseconds, not milliseconds.
@@ -382,11 +390,14 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
     if (_keyList.indexOf(key) == -1) return;
     var timestamp = getCurrentTimestamp();
     updateKeyStates(key, true);
+    var keyInt = cast key;
+    var isNewPress = !_keysHeldFromOs.exists(keyInt);
+    if (isNewPress) _keysHeldFromOs.set(keyInt, true);
     // #region agent log
     var jp = getInputByKey(key)?.justPressed ?? false;
-    TutorialInputDebugLog.debugSessionLog("H1", "PreciseInputManager.onKeyDownFallback", "after_updateKeyStates", {key: cast key, justPressed: jp, willDispatch: jp});
+    TutorialInputDebugLog.debugSessionLog("H1", "PreciseInputManager.onKeyDownFallback", "after_updateKeyStates", {key: keyInt, justPressed: jp, isNewPress: isNewPress, willDispatch: isNewPress});
     // #endregion agent log
-    if (jp)
+    if (isNewPress)
     {
       var dir = getDirectionForKey(key);
       // #region agent log
@@ -408,6 +419,7 @@ class PreciseInputManager extends FlxKeyManager<FlxKey, PreciseInputList>
     var keyCode:KeyCode = cast e.keyCode;
     var key:FlxKey = convertKeyCode(keyCode);
     if (_keyList.indexOf(key) == -1) return;
+    _keysHeldFromOs.remove(cast key);
     var timestamp = getCurrentTimestamp();
     updateKeyStates(key, false);
     if (getInputByKey(key)?.justReleased ?? false)
