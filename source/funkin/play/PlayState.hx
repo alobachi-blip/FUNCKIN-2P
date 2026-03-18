@@ -35,9 +35,12 @@ import funkin.graphics.FunkinSprite;
 import funkin.Highscore.Tallies;
 import funkin.input.PreciseInputManager;
 import funkin.input.Controls;
+import funkin.input.Controls.Control;
+import funkin.input.Controls.Action;
 import funkin.input.Controls.Device;
 import funkin.util.InputUtil;
 import funkin.util.TutorialInputDebugLog;
+import funkin.util.WinInput;
 import funkin.modding.events.ScriptEvent;
 import funkin.api.newgrounds.Events;
 import funkin.modding.events.ScriptEventDispatcher;
@@ -200,6 +203,18 @@ class PlayState extends MusicBeatSubState
    * Set by InitState when launched with --auto-note-test; PlayState enables auto-inject and timer.
    */
   public static var autoNoteTestRequested:Bool = false;
+
+  /**
+   * Set by InitState when launched with --agent-versus-test.
+   * PlayState will run a deterministic 1P/2P input simulation then exit.
+   */
+  public static var agentVersusTestRequested:Bool = false;
+
+  /**
+   * Set by InitState when launched with --agent-versus-os-test.
+   * PlayState will inject OS-level key events (SendInput) to verify controls then exit.
+   */
+  public static var agentVersusOsTestRequested:Bool = false;
   /**
    * Set when auto-note-test calls endSong(); ResultState uses this to exit the process.
    */
@@ -423,6 +438,9 @@ class PlayState extends MusicBeatSubState
    */
   public var versusMode:Bool = false;
 
+  /** Saved 1P note key bindings when versus mode overrode them to WASD; restored in destroy(). */
+  var _savedP1NoteKeys:Null<Array<Array<FlxKey>>> = null;
+
   /**
    * Whether the results screen should show up before returning to the chart editor.
    */
@@ -478,6 +496,10 @@ class PlayState extends MusicBeatSubState
    */
   public var currentConversation:Null<Conversation>;
 
+  /** Max duration (seconds) for dialogue cutscene; auto-ends after this. */
+  static final CONVERSATION_MAX_CUTSCENE_DURATION:Float = 5.0;
+  var _conversationMaxDurationTimer:Null<FlxTimer> = null;
+
   /**
    * Key press inputs which have been received but not yet processed.
    * These are encoded with an OS timestamp, so we can account for input latency.
@@ -495,6 +517,13 @@ class PlayState extends MusicBeatSubState
 
   var _agentLogStartDone:Bool = false;
   var _autoNoteTest:Bool = false;
+  var _agentVersusTest:Bool = false;
+  var _agentVersusOsTest:Bool = false;
+  var _agentVersusStep:Int = 0;
+  var _agentVersusNextAt:Float = 0;
+  var _agentP2JustPressedDir:Int = -1;
+  var _agentVersusOsStep:Int = 0;
+  var _agentVersusOsNextAt:Float = 0;
   var _autoNoteTestFrameCount:Int = 0;
   /** Number of scoreable goodNoteHit in this auto-note-test run; we end after this reaches threshold. */
   var _autoNoteTestHitCount:Int = 0;
@@ -812,6 +841,27 @@ class PlayState extends MusicBeatSubState
       _autoNoteTest = true;
       autoNoteTestRequested = false;
     }
+    if (agentVersusTestRequested)
+    {
+      _agentVersusTest = true;
+      agentVersusTestRequested = false;
+    }
+    if (agentVersusOsTestRequested)
+    {
+      _agentVersusOsTest = true;
+      agentVersusOsTestRequested = false;
+    }
+
+    // #region agent log
+    TutorialInputDebugLog.debugSessionLog("HVS0", "PlayState.new", "params_applied", {
+      songId: currentSong?.id,
+      isBotPlayMode: isBotPlayMode,
+      versusMode: versusMode,
+      mirrored: mirrorSongData,
+      practiceMode: isPracticeMode,
+      minimalMode: isMinimalMode
+    });
+    // #endregion agent log
 
     trace("Params: " + mirrorSongData + ", " + isBotPlayMode + ", versusMode: " + versusMode);
 
@@ -980,6 +1030,7 @@ class PlayState extends MusicBeatSubState
     // Reset the camera's zoom and force it to focus on the camera follow point.
     resetCamera();
 
+    applyVersus1PKeys();
     initPreciseInputs();
 
     FlxG.worldBounds.set(0, 0, FlxG.width, FlxG.height);
@@ -1087,6 +1138,15 @@ class PlayState extends MusicBeatSubState
     if (criticalFailure) return;
 
     super.update(elapsed);
+
+    if (_agentVersusTest)
+    {
+      runAgentVersusTest();
+    }
+    if (_agentVersusOsTest)
+    {
+      runAgentVersusOsTest();
+    }
 
     updateHealthBar();
     updateScoreText();
@@ -2039,6 +2099,7 @@ class PlayState extends MusicBeatSubState
 
   public override function destroy():Void
   {
+    restoreVersus1PKeys();
     performCleanup();
 
     #if mobile
@@ -2530,10 +2591,196 @@ class PlayState extends MusicBeatSubState
     return '${currentChart?.songName ?? '???'} [${discordRPCDifficulty}]';
   }
 
+  /**
+   * In versus mode, override 1P note keys to WASD and save current bindings for restore in destroy().
+   */
+  function applyVersus1PKeys():Void
+  {
+    if (!versusMode) return;
+    var c = PlayerSettings.player1.controls;
+    _savedP1NoteKeys = [
+      c.getKeysForAction(Action.NOTE_LEFT),
+      c.getKeysForAction(Action.NOTE_DOWN),
+      c.getKeysForAction(Action.NOTE_UP),
+      c.getKeysForAction(Action.NOTE_RIGHT)
+    ];
+    // #region agent log
+    TutorialInputDebugLog.debugSessionLog("HVS1", "PlayState.applyVersus1PKeys", "before_override_p1_note_keys", {
+      versusMode: versusMode,
+      savedLeft: _savedP1NoteKeys[0],
+      savedDown: _savedP1NoteKeys[1],
+      savedUp: _savedP1NoteKeys[2],
+      savedRight: _savedP1NoteKeys[3]
+    });
+    // #endregion agent log
+    var controls = [Control.NOTE_LEFT, Control.NOTE_DOWN, Control.NOTE_UP, Control.NOTE_RIGHT];
+    var wasdKeys = [[FlxKey.A], [FlxKey.S], [FlxKey.W], [FlxKey.D]];
+    for (i in 0...4)
+    {
+      c.unbindKeys(controls[i], _savedP1NoteKeys[i]);
+      c.bindKeys(controls[i], wasdKeys[i]);
+    }
+    PreciseInputManager.instance.initializeKeys(c);
+    // #region agent log
+    TutorialInputDebugLog.debugSessionLog("HVS1", "PlayState.applyVersus1PKeys", "after_override_p1_note_keys", {
+      p1Left: c.getKeysForAction(Action.NOTE_LEFT),
+      p1Down: c.getKeysForAction(Action.NOTE_DOWN),
+      p1Up: c.getKeysForAction(Action.NOTE_UP),
+      p1Right: c.getKeysForAction(Action.NOTE_RIGHT)
+    });
+    // #endregion agent log
+  }
+
+  /**
+   * Restore 1P note keys from the saved bindings when leaving versus mode.
+   */
+  function restoreVersus1PKeys():Void
+  {
+    if (_savedP1NoteKeys == null) return;
+    var c = PlayerSettings.player1.controls;
+    var controls = [Control.NOTE_LEFT, Control.NOTE_DOWN, Control.NOTE_UP, Control.NOTE_RIGHT];
+    var wasdKeys = [FlxKey.A, FlxKey.S, FlxKey.W, FlxKey.D];
+    for (i in 0...4)
+    {
+      c.unbindKeys(controls[i], [wasdKeys[i]]);
+      c.bindKeys(controls[i], _savedP1NoteKeys[i]);
+    }
+    PreciseInputManager.instance.initializeKeys(c);
+    // #region agent log
+    TutorialInputDebugLog.debugSessionLog("HVS2", "PlayState.restoreVersus1PKeys", "restored_p1_note_keys", {
+      p1Left: c.getKeysForAction(Action.NOTE_LEFT),
+      p1Down: c.getKeysForAction(Action.NOTE_DOWN),
+      p1Up: c.getKeysForAction(Action.NOTE_UP),
+      p1Right: c.getKeysForAction(Action.NOTE_RIGHT)
+    });
+    // #endregion agent log
+    _savedP1NoteKeys = null;
+  }
+
   function initPreciseInputs():Void
   {
     PreciseInputManager.instance.onInputPressed.add(onKeyPress);
     PreciseInputManager.instance.onInputReleased.add(onKeyRelease);
+  }
+
+  function runAgentVersusTest():Void
+  {
+    // Drive a tiny deterministic state machine to simulate both players.
+    // It doesn't rely on OS key injection; it verifies bindings and P2 hit logic in-process.
+    var now = flixel.FlxG.game.ticks / 1000.0;
+    if (_agentVersusNextAt == 0) _agentVersusNextAt = now + 0.2;
+    if (now < _agentVersusNextAt) return;
+    _agentVersusNextAt = now + 0.2;
+
+    switch (_agentVersusStep)
+    {
+      case 0:
+        TutorialInputDebugLog.debugSessionLog("HAT1", "PlayState.runAgentVersusTest", "agent_test_start", {versusMode: versusMode});
+        // 1P bindings should already be overridden to WASD in versus.
+        TutorialInputDebugLog.debugSessionLog("HAT1", "PlayState.runAgentVersusTest", "p1_note_keys_now", {
+          left: PlayerSettings.player1.controls.getKeysForAction(Action.NOTE_LEFT),
+          down: PlayerSettings.player1.controls.getKeysForAction(Action.NOTE_DOWN),
+          up: PlayerSettings.player1.controls.getKeysForAction(Action.NOTE_UP),
+          right: PlayerSettings.player1.controls.getKeysForAction(Action.NOTE_RIGHT)
+        });
+      case 1 | 2 | 3 | 4:
+        // Simulate 1P note press via PreciseInputManager signal (direction order L,D,U,R).
+        var dir = switch (_agentVersusStep)
+        {
+          case 1: NoteDirection.LEFT;
+          case 2: NoteDirection.DOWN;
+          case 3: NoteDirection.UP;
+          default: NoteDirection.RIGHT;
+        };
+        PreciseInputManager.instance.onInputPressed.dispatch({noteDirection: dir, timestamp: PreciseInputManager.getCurrentTimestamp(), keyCode: 0});
+        TutorialInputDebugLog.debugSessionLog("HAT2", "PlayState.runAgentVersusTest", "sim_p1_dispatch", {direction: dir.name});
+      case 5:
+        // Mark a single-frame synthetic P2 just-press; isP2JustPressedNote will consult this in agent mode.
+        _agentP2JustPressedDir = 0;
+        TutorialInputDebugLog.debugSessionLog("HAT3", "PlayState.runAgentVersusTest", "sim_p2_justPressed", {direction: "left", keyExpected: P2_KEYS[0]});
+      case 6:
+        _agentP2JustPressedDir = -1;
+      case 7:
+        _agentP2JustPressedDir = 3;
+        TutorialInputDebugLog.debugSessionLog("HAT3", "PlayState.runAgentVersusTest", "sim_p2_justPressed", {direction: "right", keyExpected: P2_KEYS[3]});
+      case 8:
+        _agentP2JustPressedDir = -1;
+      case 9:
+        TutorialInputDebugLog.debugSessionLog("HAT4", "PlayState.runAgentVersusTest", "agent_test_end", {opponentSongScore: opponentSongScore, p1Score: songScore});
+        #if sys
+        Sys.exit(0);
+        #end
+      default:
+    }
+
+    _agentVersusStep++;
+  }
+
+  function runAgentVersusOsTest():Void
+  {
+    // OS-level key injection using Win32 SendInput. Requires game window to have focus.
+    var now = flixel.FlxG.game.ticks / 1000.0;
+    if (_agentVersusOsNextAt == 0) _agentVersusOsNextAt = now + 4.0; // let countdown/UI settle
+    if (now < _agentVersusOsNextAt) return;
+    // Down/up are split into separate frames to behave like real input.
+    // Step: 0=start, then for each key => down, up.
+    var keys:Array<{vk:Int, name:String}> = [
+      {vk: 0x41, name: "A"},
+      {vk: 0x53, name: "S"},
+      {vk: 0x57, name: "W"},
+      {vk: 0x44, name: "D"},
+      {vk: 0x25, name: "LEFT"},
+      {vk: 0x28, name: "DOWN"},
+      {vk: 0x26, name: "UP"},
+      {vk: 0x27, name: "RIGHT"},
+    ];
+
+    if (_agentVersusOsStep == 0)
+    {
+      TutorialInputDebugLog.debugSessionLog("HOS0", "PlayState.runAgentVersusOsTest", "os_test_start", {versusMode: versusMode});
+      _agentVersusOsStep = 1;
+    }
+
+    var i = Std.int((_agentVersusOsStep - 1) / 2);
+    var phase = (_agentVersusOsStep - 1) % 2; // 0=down, 1=up
+
+    if (i >= keys.length)
+    {
+      TutorialInputDebugLog.debugSessionLog("HOS0", "PlayState.runAgentVersusOsTest", "os_test_end", {
+        p1Score: songScore,
+        opponentSongScore: opponentSongScore
+      });
+      #if sys
+      Sys.exit(0);
+      #end
+      return;
+    }
+
+    var k = keys[i];
+    if (phase == 0)
+    {
+      TutorialInputDebugLog.debugSessionLog("HOS1", "PlayState.runAgentVersusOsTest", "os_key_down", {vk: k.vk, key: k.name});
+      // #region agent log
+      var fg = WinInput.getForegroundWindowHandle();
+      var sent = WinInput.keyDown(k.vk);
+      var err = WinInput.getLastErrorCode();
+      TutorialInputDebugLog.debugSessionLog("HOS2", "PlayState.runAgentVersusOsTest", "sendinput_key_down", {vk: k.vk, key: k.name, foreground: fg, sent: sent, err: err});
+      // #endregion agent log
+      _agentVersusOsNextAt = now + 0.06;
+    }
+    else
+    {
+      TutorialInputDebugLog.debugSessionLog("HOS1", "PlayState.runAgentVersusOsTest", "os_key_up", {vk: k.vk, key: k.name});
+      // #region agent log
+      var fg = WinInput.getForegroundWindowHandle();
+      var sent = WinInput.keyUp(k.vk);
+      var err = WinInput.getLastErrorCode();
+      TutorialInputDebugLog.debugSessionLog("HOS2", "PlayState.runAgentVersusOsTest", "sendinput_key_up", {vk: k.vk, key: k.name, foreground: fg, sent: sent, err: err});
+      // #endregion agent log
+      _agentVersusOsNextAt = now + 0.14;
+    }
+
+    _agentVersusOsStep++;
   }
 
   /**
@@ -2672,6 +2919,17 @@ class PlayState extends MusicBeatSubState
     add(currentConversation);
     refresh();
 
+    if (_conversationMaxDurationTimer != null)
+    {
+      _conversationMaxDurationTimer.cancel();
+      _conversationMaxDurationTimer.destroy();
+      _conversationMaxDurationTimer = null;
+    }
+    _conversationMaxDurationTimer = new FlxTimer().start(CONVERSATION_MAX_CUTSCENE_DURATION, function(_)
+    {
+      if (currentConversation != null) onConversationComplete();
+    });
+
     var event:ScriptEvent = new ScriptEvent(CREATE, false);
     ScriptEventDispatcher.callEvent(currentConversation, event);
   }
@@ -2681,6 +2939,12 @@ class PlayState extends MusicBeatSubState
      */
   function onConversationComplete():Void
   {
+    if (_conversationMaxDurationTimer != null)
+    {
+      _conversationMaxDurationTimer.cancel();
+      _conversationMaxDurationTimer.destroy();
+      _conversationMaxDurationTimer = null;
+    }
     isInCutscene = false;
 
     if (currentConversation != null)
@@ -2869,18 +3133,19 @@ class PlayState extends MusicBeatSubState
   }
 
   /**
-   * 2P keyboard keys for versus mode (WASD: UP, LEFT, DOWN, RIGHT).
+   * 2P keyboard keys for versus mode (arrow keys: LEFT, DOWN, UP, RIGHT).
    */
-  static final P2_KEYS:Array<FlxKey> = [A, S, W, D]; // LEFT=0, DOWN=1, UP=2, RIGHT=3
+  static final P2_KEYS:Array<FlxKey> = [FlxKey.LEFT, FlxKey.DOWN, FlxKey.UP, FlxKey.RIGHT]; // LEFT=0, DOWN=1, UP=2, RIGHT=3
 
   inline function isP2JustPressedNote(direction:Int):Bool
   {
+    if (_agentVersusTest) return (direction % 4) == _agentP2JustPressedDir;
     return switch (direction % 4)
     {
-      case 0: FlxG.keys.justPressed.A;
-      case 1: FlxG.keys.justPressed.S;
-      case 2: FlxG.keys.justPressed.W;
-      case 3: FlxG.keys.justPressed.D;
+      case 0: FlxG.keys.justPressed.LEFT;
+      case 1: FlxG.keys.justPressed.DOWN;
+      case 2: FlxG.keys.justPressed.UP;
+      case 3: FlxG.keys.justPressed.RIGHT;
       default: false;
     }
   }
@@ -2889,10 +3154,10 @@ class PlayState extends MusicBeatSubState
   {
     return switch (direction % 4)
     {
-      case 0: FlxG.keys.pressed.A;
-      case 1: FlxG.keys.pressed.S;
-      case 2: FlxG.keys.pressed.W;
-      case 3: FlxG.keys.pressed.D;
+      case 0: FlxG.keys.pressed.LEFT;
+      case 1: FlxG.keys.pressed.DOWN;
+      case 2: FlxG.keys.pressed.UP;
+      case 3: FlxG.keys.pressed.RIGHT;
       default: false;
     }
   }
@@ -2919,6 +3184,15 @@ class PlayState extends MusicBeatSubState
       };
       if (opponentShouldHit)
       {
+        // #region agent log
+        if (versusMode)
+        {
+          TutorialInputDebugLog.debugSessionLog("HVS3", "PlayState.processNotes", "p2_opponent_should_hit", {
+            direction: note.noteData.getDirection(),
+            keyExpected: P2_KEYS[note.noteData.getDirection() % 4]
+          });
+        }
+        // #endregion agent log
         if (versusMode)
         {
           var diff:Float = Conductor.instance.songPosition - note.noteData.time;

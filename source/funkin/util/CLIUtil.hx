@@ -67,6 +67,12 @@ class CLIUtil
           // Flags
           case '--auto-note-test':
             result.autoNoteTest = true;
+          case '--agent-versus-test':
+            result.agentVersusTest = true;
+          case '--agent-versus-os-test':
+            result.agentVersusOsTest = true;
+          case '--agent-versus-os-flow':
+            result.agentVersusOsFlow = true;
           case '-h' | '--help':
             printUsage();
           case '-v' | '--version':
@@ -133,7 +139,7 @@ class CLIUtil
 
   static function printUsage():Void
   {
-    trace('Usage: Funkin.exe [--auto-note-test] [--chart <chart>] [--stage <stage>] [--song <song>] [--help] [--version]');
+    trace('Usage: Funkin.exe [--auto-note-test] [--agent-versus-test] [--agent-versus-os-test] [--agent-versus-os-flow] [--chart <chart>] [--stage <stage>] [--song <song>] [--help] [--version]');
   }
 
   static function buildDefaultParams():CLIParams
@@ -141,6 +147,9 @@ class CLIUtil
     return {
       args: [],
       autoNoteTest: false,
+      agentVersusTest: false,
+      agentVersusOsTest: false,
+      agentVersusOsFlow: false,
       chart: {
         shouldLoadChart: false,
         chartPath: null
@@ -186,6 +195,18 @@ typedef CLIParams =
    * When true, start Tutorial and run automated note-hit test then exit (for CI/debug).
    */
   var autoNoteTest:Bool;
+  /**
+   * When true, start a versus (2P) automated input test then exit.
+   */
+  var agentVersusTest:Bool;
+  /**
+   * When true, start a versus (2P) test that injects OS-level keyboard input (SendInput) then exit.
+   */
+  var agentVersusOsTest:Bool;
+  /**
+   * When true, run the "normal UI flow" from Title/MainMenu to Versus using OS-level keyboard injection, then run OS-level gameplay key test and exit.
+   */
+  var agentVersusOsFlow:Bool;
   var chart:CLIChartParams;
   var stage:CLIStageParams;
   var song:CLISongParams;

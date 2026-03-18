@@ -34,6 +34,7 @@ import funkin.ui.title.TitleState;
 import funkin.ui.transition.LoadingState;
 import funkin.util.CLIUtil;
 import funkin.util.CLIUtil.CLIParams;
+import funkin.util.AgentOsFlow;
 import funkin.util.macro.MacroUtil;
 import funkin.util.TrackerUtil;
 import funkin.util.WindowUtil;
@@ -419,6 +420,24 @@ class InitState extends FlxState
       startSong('tutorial', 'normal');
       return;
     }
+    if (params.agentVersusTest)
+    {
+      funkin.play.PlayState.agentVersusTestRequested = true;
+      startVersusSong('bopeebo', 'normal');
+      return;
+    }
+    if (params.agentVersusOsTest)
+    {
+      funkin.play.PlayState.agentVersusOsTestRequested = true;
+      startVersusSong('bopeebo', 'normal');
+      return;
+    }
+    if (params.agentVersusOsFlow)
+    {
+      funkin.util.AgentOsFlow.enableVersusOsFlow();
+      FlxG.switchState(() -> new TitleState());
+      return;
+    }
     if (params.chart.shouldLoadChart)
     {
       #if FEATURE_CHART_EDITOR
@@ -529,6 +548,29 @@ class InitState extends FlxState
     LoadingState.loadPlayState({
       targetSong: songData,
       targetDifficulty: difficultyId,
+    });
+  }
+
+  /**
+   * Start the game by directly loading into a specific song in versus (2P) mode.
+   */
+  function startVersusSong(songId:String, difficultyId:String = 'normal'):Void
+  {
+    var songData:Null<funkin.play.song.Song> = funkin.data.song.SongRegistry.instance.fetchEntry(songId, {variation: Constants.DEFAULT_VARIATION});
+    if (songData == null)
+    {
+      startGameNormally();
+      return;
+    }
+
+    Paths.setCurrentLevel('versus');
+    PlayStatePlaylist.campaignId = 'versus';
+
+    @:nullSafety(Off)
+    LoadingState.loadPlayState({
+      targetSong: songData,
+      targetDifficulty: difficultyId,
+      versusMode: true
     });
   }
 

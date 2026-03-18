@@ -113,6 +113,9 @@ class Main extends Sprite
    * The debug display at the top left.
    */
   public static var debugDisplay:FunkinDebugDisplay;
+  // #region agent log
+  static var _agentStageKeyLogCount:Int = 0;
+  // #endregion agent log
 
   function setupGame():Void
   {
@@ -125,6 +128,41 @@ class Main extends Sprite
 
     // Add this signal so the player can toggle the debug display using a hotkey.
     FlxG.signals.postUpdate.add(handleDebugDisplayKeys);
+
+    // #region agent log
+    // Agent OS-flow runner needs to inject keys before state updates.
+    FlxG.signals.preUpdate.add(funkin.util.AgentOsFlow.update);
+    try
+    {
+      openfl.Lib.current.stage.addEventListener(openfl.events.KeyboardEvent.KEY_DOWN, function(e:openfl.events.KeyboardEvent)
+      {
+        if (_agentStageKeyLogCount < 10)
+        {
+          _agentStageKeyLogCount++;
+          trace('[AgentStage] KEY_DOWN keyCode=' + e.keyCode + ' charCode=' + e.charCode);
+          funkin.util.TutorialInputDebugLog.debugSessionLog("HKEY", "Main.stage", "stage_key_down", {
+            keyCode: e.keyCode,
+            charCode: e.charCode,
+            foreground: funkin.util.WinInput.getForegroundWindowHandle()
+          });
+        }
+      });
+      openfl.Lib.current.stage.addEventListener(openfl.events.KeyboardEvent.KEY_UP, function(e:openfl.events.KeyboardEvent)
+      {
+        if (_agentStageKeyLogCount < 10)
+        {
+          _agentStageKeyLogCount++;
+          trace('[AgentStage] KEY_UP keyCode=' + e.keyCode + ' charCode=' + e.charCode);
+          funkin.util.TutorialInputDebugLog.debugSessionLog("HKEY", "Main.stage", "stage_key_up", {
+            keyCode: e.keyCode,
+            charCode: e.charCode,
+            foreground: funkin.util.WinInput.getForegroundWindowHandle()
+          });
+        }
+      });
+    }
+    catch (_:Dynamic) {}
+    // #endregion agent log
 
     #if mobile
     // Add this signal so we can reposition and resize the memory and fps counter.

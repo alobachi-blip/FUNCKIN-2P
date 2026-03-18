@@ -16,6 +16,8 @@ import funkin.ui.MusicBeatState;
 import funkin.audio.FunkinSound;
 import funkin.ui.AtlasText;
 import openfl.Assets;
+import openfl.Lib;
+import openfl.events.KeyboardEvent;
 import funkin.ui.mainmenu.MainMenuState;
 #if FEATURE_NEWGROUNDS
 import funkin.api.newgrounds.Medals;
@@ -57,6 +59,39 @@ class TitleState extends MusicBeatState
     });
     else
       startIntro();
+
+    // #region agent log
+    if (!_agentStageKeyListenersAdded)
+    {
+      _agentStageKeyListenersAdded = true;
+      try
+      {
+        Lib.current.stage.addEventListener(KeyboardEvent.KEY_DOWN, function(e:KeyboardEvent)
+        {
+          if (_agentStageKeyLogCount < 10)
+          {
+            _agentStageKeyLogCount++;
+            funkin.util.TutorialInputDebugLog.debugSessionLog("HKEY", "TitleState.stage", "stage_key_down", {
+              keyCode: e.keyCode,
+              charCode: e.charCode
+            });
+          }
+        });
+        Lib.current.stage.addEventListener(KeyboardEvent.KEY_UP, function(e:KeyboardEvent)
+        {
+          if (_agentStageKeyLogCount < 10)
+          {
+            _agentStageKeyLogCount++;
+            funkin.util.TutorialInputDebugLog.debugSessionLog("HKEY", "TitleState.stage", "stage_key_up", {
+              keyCode: e.keyCode,
+              charCode: e.charCode
+            });
+          }
+        });
+      }
+      catch (_:Dynamic) {}
+    }
+    // #endregion agent log
   }
 
   var logoBl:FunkinSprite;
@@ -203,6 +238,11 @@ class TitleState extends MusicBeatState
   }
 
   var transitioning:Bool = false;
+  // #region agent log
+  static var _agentNextFocusLogAt:Float = 0;
+  static var _agentStageKeyListenersAdded:Bool = false;
+  static var _agentStageKeyLogCount:Int = 0;
+  // #endregion agent log
 
   override function update(elapsed:Float):Void
   {
@@ -233,6 +273,35 @@ class TitleState extends MusicBeatState
 
     // do controls.PAUSE | controls.ACCEPT instead?
     var pressedEnter:Bool = FlxG.keys.justPressed.ENTER #if mobile || (TouchUtil.justReleased && !SwipeUtil.justSwipedAny) #end;
+
+    // #region agent log
+    var now = FlxG.game.ticks / 1000.0;
+    if (now >= _agentNextFocusLogAt)
+    {
+      _agentNextFocusLogAt = now + 1.0;
+      funkin.util.TutorialInputDebugLog.debugSessionLog("HTIT", "TitleState.update", "focus_tick", {
+        foreground: funkin.util.WinInput.getForegroundWindowHandle(),
+        keysEnabled: FlxG.keys.enabled,
+        enterPressed: FlxG.keys.pressed.ENTER,
+        enterJustPressed: FlxG.keys.justPressed.ENTER,
+        skippedIntro: skippedIntro,
+        transitioning: transitioning,
+        initialized: initialized
+      });
+    }
+    if (pressedEnter)
+    {
+      funkin.util.TutorialInputDebugLog.debugSessionLog("HTIT", "TitleState.update", "enter_just_pressed", {
+        foreground: funkin.util.WinInput.getForegroundWindowHandle(),
+        keysEnabled: FlxG.keys.enabled,
+        enterPressed: FlxG.keys.pressed.ENTER,
+        enterJustPressed: FlxG.keys.justPressed.ENTER,
+        skippedIntro: skippedIntro,
+        transitioning: transitioning,
+        initialized: initialized
+      });
+    }
+    // #endregion agent log
 
     var gamepad:FlxGamepad = FlxG.gamepads.lastActive;
 
@@ -286,6 +355,17 @@ class TitleState extends MusicBeatState
 
   function moveToMainMenu():Void
   {
+    // #region agent log
+    funkin.util.TutorialInputDebugLog.debugSessionLog("HTIT", "TitleState.moveToMainMenu", "move_to_mainmenu", {
+      foreground: funkin.util.WinInput.getForegroundWindowHandle(),
+      keysEnabled: FlxG.keys.enabled,
+      enterPressed: FlxG.keys.pressed.ENTER,
+      enterJustPressed: FlxG.keys.justPressed.ENTER,
+      skippedIntro: skippedIntro,
+      transitioning: transitioning,
+      initialized: initialized
+    });
+    // #endregion agent log
     if (attractTimer != null)
     {
       attractTimer.cancel();
@@ -460,6 +540,17 @@ class TitleState extends MusicBeatState
 
   function skipIntro():Void
   {
+    // #region agent log
+    funkin.util.TutorialInputDebugLog.debugSessionLog("HTIT", "TitleState.skipIntro", "skip_intro_called", {
+      foreground: funkin.util.WinInput.getForegroundWindowHandle(),
+      keysEnabled: FlxG.keys.enabled,
+      enterPressed: FlxG.keys.pressed.ENTER,
+      enterJustPressed: FlxG.keys.justPressed.ENTER,
+      skippedIntro: skippedIntro,
+      transitioning: transitioning,
+      initialized: initialized
+    });
+    // #endregion agent log
     if (!skippedIntro)
     {
       remove(ngSpr);

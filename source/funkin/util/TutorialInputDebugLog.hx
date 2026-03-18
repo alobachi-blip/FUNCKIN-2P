@@ -17,7 +17,7 @@ class TutorialInputDebugLog
   public static var enabled:Bool = false;
 
   // #region agent log
-  #if (sys && debug)
+  #if sys
   public static function agentLog(hypothesisId:String, location:String, message:String, data:Dynamic):Void
   {
     try
@@ -54,11 +54,15 @@ class TutorialInputDebugLog
         timestamp: Std.int(Date.now().getTime())
       };
       var logPath = getDebugSessionLogPath();
+      trace('[AgentLog] write ' + logPath + ' ' + hypothesisId + ' ' + location + ' ' + message);
       var f = File.append(logPath, false);
       f.writeString(Json.stringify(payload) + "\n");
       f.close();
     }
-    catch (_:Dynamic) {}
+    catch (e:Dynamic)
+    {
+      trace('[AgentLog] FAILED write debug session log: ' + Std.string(e));
+    }
   }
 
   /** Log path next to the running exe so manual launch and lime test write to the same file. */
@@ -66,11 +70,9 @@ class TutorialInputDebugLog
   {
     try
     {
-      var dir = Sys.getCwd();
-      #if (sys && (cpp || neko || hl))
-      dir = haxe.io.Path.directory(Sys.executablePath());
-      #end
-      return Path.join([dir, "debug-f20087.log"]);
+      // Always write to the workspace root for this debug session.
+      // This keeps the log path stable regardless of how the game is launched.
+      return "d:/Funkin/debug-f20087.log";
     }
     catch (_:Dynamic) {}
     return "debug-f20087.log";
