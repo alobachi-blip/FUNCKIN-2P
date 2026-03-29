@@ -5,6 +5,7 @@ import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import flixel.util.FlxSignal;
+import flixel.util.FlxTimer;
 import funkin.play.PlayState;
 #if html5
 import funkin.graphics.video.FlxVideo;
@@ -26,6 +27,10 @@ class VideoCutscene
   static var blackScreen:FlxSprite;
 
   static var cutsceneType:CutsceneType;
+
+  /** Max duration (seconds) for any video cutscene; cutscene auto-ends after this. */
+  static final MAX_CUTSCENE_DURATION:Float = 5.0;
+  static var maxDurationTimer:FlxTimer = null;
 
   #if html5
   static var vid:FlxVideo;
@@ -107,6 +112,24 @@ class VideoCutscene
     #else
     throw "No video support for this platform!";
     #end
+
+    #if (html5 || hxvlc)
+    cancelMaxDurationTimer();
+    maxDurationTimer = new FlxTimer().start(MAX_CUTSCENE_DURATION, function(_)
+    {
+      if (isPlaying()) finishVideo(0.5);
+    });
+    #end
+  }
+
+  static function cancelMaxDurationTimer():Void
+  {
+    if (maxDurationTimer != null)
+    {
+      maxDurationTimer.cancel();
+      maxDurationTimer.destroy();
+      maxDurationTimer = null;
+    }
   }
 
   public static function isPlaying():Bool
@@ -314,6 +337,7 @@ class VideoCutscene
   public static function finishVideo(?transitionTime:Float = 0.5):Void
   {
     trace('ALERT: Finish video cutscene called!');
+    cancelMaxDurationTimer();
 
     var cutsceneType:CutsceneType = VideoCutscene.cutsceneType;
 
@@ -380,6 +404,7 @@ class VideoCutscene
    */
   public static function destroyVideo()
   {
+    cancelMaxDurationTimer();
     #if html5
     if (vid != null) PlayState.instance.remove(vid);
     #end

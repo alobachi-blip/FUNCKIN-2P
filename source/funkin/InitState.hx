@@ -432,9 +432,15 @@ class InitState extends FlxState
       startVersusSong('bopeebo', 'normal');
       return;
     }
+    if (params.agentVersusOsFlowStay)
+    {
+      funkin.util.AgentOsFlow.enableVersusOsFlow(false);
+      FlxG.switchState(() -> new TitleState());
+      return;
+    }
     if (params.agentVersusOsFlow)
     {
-      funkin.util.AgentOsFlow.enableVersusOsFlow();
+      funkin.util.AgentOsFlow.enableVersusOsFlow(true);
       FlxG.switchState(() -> new TitleState());
       return;
     }

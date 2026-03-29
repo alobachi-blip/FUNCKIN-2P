@@ -73,6 +73,8 @@ class CLIUtil
             result.agentVersusOsTest = true;
           case '--agent-versus-os-flow':
             result.agentVersusOsFlow = true;
+          case '--agent-versus-os-flow-stay':
+            result.agentVersusOsFlowStay = true;
           case '-h' | '--help':
             printUsage();
           case '-v' | '--version':
@@ -139,7 +141,7 @@ class CLIUtil
 
   static function printUsage():Void
   {
-    trace('Usage: Funkin.exe [--auto-note-test] [--agent-versus-test] [--agent-versus-os-test] [--agent-versus-os-flow] [--chart <chart>] [--stage <stage>] [--song <song>] [--help] [--version]');
+    trace('Usage: Funkin.exe [--auto-note-test] [--agent-versus-test] [--agent-versus-os-test] [--agent-versus-os-flow] [--agent-versus-os-flow-stay] [--chart <chart>] [--stage <stage>] [--song <song>] [--help] [--version]');
   }
 
   static function buildDefaultParams():CLIParams
@@ -150,6 +152,7 @@ class CLIUtil
       agentVersusTest: false,
       agentVersusOsTest: false,
       agentVersusOsFlow: false,
+      agentVersusOsFlowStay: false,
       chart: {
         shouldLoadChart: false,
         chartPath: null
@@ -207,6 +210,10 @@ typedef CLIParams =
    * When true, run the "normal UI flow" from Title/MainMenu to Versus using OS-level keyboard injection, then run OS-level gameplay key test and exit.
    */
   var agentVersusOsFlow:Bool;
+  /**
+   * Same UI automation as `agentVersusOsFlow`, but after entering versus PlayState the game keeps running (no OS gameplay test, no forced exit).
+   */
+  var agentVersusOsFlowStay:Bool;
   var chart:CLIChartParams;
   var stage:CLIStageParams;
   var song:CLISongParams;

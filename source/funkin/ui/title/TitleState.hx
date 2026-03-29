@@ -238,6 +238,56 @@ class TitleState extends MusicBeatState
   }
 
   var transitioning:Bool = false;
+
+  /** Exposed for `AgentOsFlow` (OS SendInput automation); not for gameplay logic. */
+  public function agentOsFlow_getSkippedIntro():Bool
+  {
+    return skippedIntro;
+  }
+
+  /** Exposed for `AgentOsFlow` (OS SendInput automation); not for gameplay logic. */
+  public function agentOsFlow_getTransitioning():Bool
+  {
+    return transitioning;
+  }
+
+  /**
+   * One logical "confirm" (same branches as ENTER in `update`), for automation when OS-level
+   * `SendInput` does not reach Flixel/SDL (stuck on title with `FlxG.keys` never seeing ENTER).
+   */
+  public function syntheticConfirmPress():Void
+  {
+    if (transitioning && skippedIntro)
+    {
+      moveToMainMenu();
+      return;
+    }
+    if (!transitioning && skippedIntro)
+    {
+      if (FlxG.sound.music != null) FlxG.sound.music.onComplete = null;
+      titleText.animation.play('press');
+      FlxG.camera.flash(FlxColor.WHITE, 1);
+      FunkinSound.playOnce(Paths.sound('confirmMenu'), 0.7);
+      transitioning = true;
+
+      #if FEATURE_HAPTICS
+      HapticUtil.vibrate(0.1, 0.5, 0.5);
+      #end
+
+      #if FEATURE_NEWGROUNDS
+      Medals.award(Medal.StartGame);
+      funkin.api.newgrounds.Events.logStartGame();
+      #end
+
+      new FlxTimer().start(2, function(tmr:FlxTimer)
+      {
+        moveToMainMenu();
+      });
+      return;
+    }
+    if (!skippedIntro && initialized) skipIntro();
+  }
+
   // #region agent log
   static var _agentNextFocusLogAt:Float = 0;
   static var _agentStageKeyListenersAdded:Bool = false;

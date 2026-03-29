@@ -62,6 +62,12 @@ class PlayerSettings
       ++numPlayers;
     }
 
+    if (player2 == null)
+    {
+      player2 = new PlayerSettings(2);
+      ++numPlayers;
+    }
+
     FlxG.gamepads.deviceConnected.add(onGamepadAdded);
 
     var numGamepads = FlxG.gamepads.numActiveGamepads;
@@ -124,7 +130,7 @@ class PlayerSettings
     if (useDefault)
     {
       trace('Loading default keyboard control scheme');
-      controls.setKeyboardScheme(Solo);
+      controls.setKeyboardScheme(id == 2 ? Duo(false) : Solo);
     }
 
     PreciseInputManager.instance.initializeKeys(controls);

@@ -45,6 +45,15 @@ There are several useful build flags you can add to a build to affect how it wor
 - `-DFEATURE_STAGE_EDITOR` to forcibly enable the experimental stage editor.
 - `-DFEATURE_GHOST_TAPPING` to forcibly enable an experimental gameplay change to the anti-mash system.
 
+## Command-line arguments (Windows desktop / C++)
+
+Some automation flags are parsed in `source/funkin/util/CLIUtil.hx` and only apply to native Windows builds that use OS-level input injection:
+
+- `--agent-versus-os-flow` — Automates title → main menu → Versus → entering gameplay using `SendInput`, then runs the OS gameplay test and may exit the process.
+- `--agent-versus-os-flow-stay` — Same menu automation, but after entering versus gameplay the automation stops and the game keeps running (no OS gameplay test, no forced exit).
+
+Other related flags (see `--help` / `printUsage` in `CLIUtil.hx`): `--agent-versus-test`, `--agent-versus-os-test`, `--auto-note-test`.
+
 # Troubleshooting
 
 If you experience any issues during the compilation process, DO NOT open an issue on GitHub. Instead, check the [Troubleshooting Guide](TROUBLESHOOTING.md) for steps on how to resolve common problems.

@@ -9,12 +9,24 @@ import funkin.play.PlayState;
 
 /**
  * Drives the normal UI flow via OS-level keyboard injection (SendInput).
- * This is intended for automated verification on Windows desktop builds.
+ * Intended for automated verification on Windows desktop builds.
+ *
+ * Enable with CLI: `--agent-versus-os-flow` or `--agent-versus-os-flow-stay` (see `InitState.startGameNormally`).
+ * `MusicBeatState.update` calls `AgentOsFlow.update()` each frame when on Windows cpp.
  */
 @:nullSafety
 class AgentOsFlow
 {
   public static var enabled(default, null):Bool = false;
+
+  /**
+   * When false (e.g. `--agent-versus-os-flow-stay`), automation stops after reaching `PlayState`
+   * and does not run `PlayState.agentVersusOsTest` / `Sys.exit`.
+   */
+  static var _runGameplayOsTest:Bool = true;
+
+  /** Title sequence: 0 = skip intro (ENTER), 1 = start transition (ENTER), 2 = skip wait (ENTER). */
+  static var _titleSubStep:Int = 0;
 
   static var _step:Int = 0;
   static var _nextAt:Float = 0;
@@ -22,15 +34,25 @@ class AgentOsFlow
   static var _pendingUpAt:Float = 0;
   static var _pendingMinHoldUntil:Float = 0;
 
-  public static function enableVersusOsFlow():Void
+  /** Cap main-menu DOWN spam if layout differs (e.g. upgrade row). */
+  static var _mainMenuDownCount:Int = 0;
+  static final MAIN_MENU_DOWN_MAX:Int = 24;
+
+  /**
+   * @param runGameplayOsTest If true (default), after load into versus `PlayState`, request `agentVersusOsTest` (then process exits). If false, stop automation once gameplay starts.
+   */
+  public static function enableVersusOsFlow(runGameplayOsTest:Bool = true):Void
   {
     enabled = true;
+    _runGameplayOsTest = runGameplayOsTest;
+    _titleSubStep = 0;
     _step = 0;
     _nextAt = 0;
     _pendingUpVK = -1;
     _pendingUpAt = 0;
     _pendingMinHoldUntil = 0;
-    TutorialInputDebugLog.debugSessionLog("HOF0", "AgentOsFlow.enableVersusOsFlow", "flow_enabled", {});
+    _mainMenuDownCount = 0;
+    TutorialInputDebugLog.debugSessionLog("HOF0", "AgentOsFlow.enableVersusOsFlow", "flow_enabled", {runGameplayOsTest: _runGameplayOsTest});
   }
 
   public static function update():Void
@@ -38,19 +60,25 @@ class AgentOsFlow
     if (!enabled) return;
 
     var now = FlxG.game.ticks / 1000.0;
+
+    // Finish pending key-up (with timeout so we never deadlock if Flixel never sees the key).
     if (_pendingUpVK != -1 && now >= _pendingUpAt)
     {
-      var shouldRelease = now >= _pendingMinHoldUntil;
-      // If possible, wait until Flixel reports the key as pressed at least once.
-      if (_pendingUpVK == 0x0D) shouldRelease = shouldRelease && FlxG.keys.pressed.ENTER;
-      if (_pendingUpVK == 0x28) shouldRelease = shouldRelease && FlxG.keys.pressed.DOWN;
+      var minOk = now >= _pendingMinHoldUntil;
+      var flixelSeesDown = true;
+      if (_pendingUpVK == 0x0D)
+        flixelSeesDown = FlxG.keys.pressed.ENTER;
+      else if (_pendingUpVK == 0x28)
+        flixelSeesDown = FlxG.keys.pressed.DOWN;
+      var forceRelease = now >= _pendingMinHoldUntil + 0.55;
+      var shouldRelease = minOk && (flixelSeesDown || forceRelease);
+
       if (!shouldRelease)
       {
         _pendingUpAt = now + 0.02;
         return;
       }
 
-      // #region agent log
       var sentUp = WinInput.keyUp(_pendingUpVK);
       var errUp = WinInput.getLastErrorCode();
       trace('[AgentOsFlow] keyUp vk=' + _pendingUpVK + ' sent=' + sentUp + ' err=' + errUp);
@@ -59,89 +87,122 @@ class AgentOsFlow
         sentUp: sentUp,
         errUp: errUp,
         flxEnterPressed: FlxG.keys.pressed.ENTER,
-        flxDownPressed: FlxG.keys.pressed.DOWN
+        flxDownPressed: FlxG.keys.pressed.DOWN,
+        forced: forceRelease && !flixelSeesDown
       });
-      // #endregion agent log
       _pendingUpVK = -1;
       _pendingUpAt = 0;
       _pendingMinHoldUntil = 0;
     }
-    if (_nextAt != 0 && now < _nextAt) return;
 
-    // Prefer reacting to current state/substate instead of hard-coded timings.
+    if (_nextAt != 0 && now < _nextAt)
+      return;
+
     var state = FlxG.state;
     var sub = state.subState;
 
-    // Title: press Enter to continue to Main Menu.
+    // --- Title: in-process confirms (SendInput ENTER often never reaches FlxG.keys on Windows/SDL) ---
     if (Std.isOfType(state, TitleState))
     {
       var t:TitleState = cast state;
-      // #region agent log
-      TutorialInputDebugLog.debugSessionLog("HOF1", "AgentOsFlow.update", "at_title", {
-        step: _step,
-        skippedIntro: Reflect.field(t, "skippedIntro"),
-        transitioning: Reflect.field(t, "transitioning"),
-        initialized: TitleState.initialized
-      });
-      // #endregion agent log
+      var skipped = t.agentOsFlow_getSkippedIntro();
+      var transitioning = t.agentOsFlow_getTransitioning();
 
-      // TitleState needs: press Enter once to skip intro, then press again to transition.
-      if (_step == 0)
+      TutorialInputDebugLog.debugSessionLog("HOF1", "AgentOsFlow.update", "at_title", {
+        titleSubStep: _titleSubStep,
+        skippedIntro: skipped,
+        transitioning: transitioning,
+        initialized: TitleState.initialized,
+        synthetic: true
+      });
+
+      if (!TitleState.initialized)
       {
-        tapVKDown(0x59, "Y", now);
-        _nextAt = now + 0.25;
+        _nextAt = now + 0.12;
         return;
       }
-      // Once intro is skipped, keep nudging Enter until we leave TitleState.
-      var skipped:Bool = false;
-      try skipped = cast Reflect.field(t, "skippedIntro") catch (_:Dynamic) {}
-      if (skipped)
+
+      switch (_titleSubStep)
       {
-        _step = 1;
-        tapVKDown(0x0D, "ENTER", now);
-        _nextAt = now + 0.35;
-        return;
+        case 0:
+          if (!skipped)
+          {
+            t.syntheticConfirmPress();
+            _nextAt = now + 0.28;
+            return;
+          }
+          _titleSubStep = 1;
+          _nextAt = now + 0.08;
+          return;
+
+        case 1:
+          if (skipped && !transitioning)
+          {
+            t.syntheticConfirmPress();
+            _nextAt = now + 0.35;
+            return;
+          }
+          if (skipped && transitioning)
+          {
+            _titleSubStep = 2;
+            _nextAt = now + 0.08;
+            return;
+          }
+          _nextAt = now + 0.12;
+          return;
+
+        case 2:
+          if (transitioning)
+          {
+            t.syntheticConfirmPress();
+            _titleSubStep = 3;
+            _nextAt = now + 0.35;
+            return;
+          }
+          _nextAt = now + 0.12;
+          return;
+
+        default:
+          _nextAt = now + 0.15;
+          return;
       }
-      return;
     }
 
-    // Main Menu: move to "versus" then accept.
+    // --- Main menu: move to "versus" then ACCEPT ---
     if (Std.isOfType(state, MainMenuState))
     {
+      if (_step < 2)
+        _step = 2;
+
       var cur:String = "";
-      try cur = cast Reflect.field(state, "_agentDebugLastMenuItem") catch (_:Dynamic) {}
-      // #region agent log
-      TutorialInputDebugLog.debugSessionLog("HOF1", "AgentOsFlow.update", "at_mainmenu", {step: _step, selection: cur});
-      // #endregion agent log
+      try
+        cur = cast Reflect.field(state, "_agentDebugLastMenuItem")
+      catch (_:Dynamic) {}
+
+      TutorialInputDebugLog.debugSessionLog("HOF1", "AgentOsFlow.update", "at_mainmenu", {step: _step, selection: cur, downCount: _mainMenuDownCount});
 
       if (cur != "versus")
       {
+        if (_mainMenuDownCount >= MAIN_MENU_DOWN_MAX)
+        {
+          trace('[AgentOsFlow] Main menu: could not find "versus" after ' + MAIN_MENU_DOWN_MAX + ' DOWN; check menu layout / save remember index.');
+          _nextAt = now + 0.5;
+          return;
+        }
+        _mainMenuDownCount++;
         tapVKDown(0x28, "DOWN", now);
         _nextAt = now + 0.28;
         return;
       }
 
-      // On "versus": accept.
+      _mainMenuDownCount = 0;
       tapVKDown(0x0D, "ENTER", now);
       _step = 3;
-      _nextAt = now + 0.6;
+      _nextAt = now + 0.65;
       return;
     }
 
-    // Story Menu (versus campaign): accept the level.
-    if (Std.isOfType(state, StoryMenuState))
-    {
-      if (_step == 3)
-      {
-        TutorialInputDebugLog.debugSessionLog("HOF1", "AgentOsFlow.update", "at_storymenu_accept", {});
-        tapVK(0x0D, "ENTER");
-        _step = 4;
-        _nextAt = now + 0.8;
-      }
-      return;
-    }
-
-    // Character select substate: accept to start.
+    // --- Versus character select must run before generic StoryMenuState (parent always returns early otherwise) ---
     if (sub != null && Std.isOfType(sub, VersusCharacterSelectSubState))
     {
       if (_step == 4)
@@ -154,19 +215,38 @@ class AgentOsFlow
       return;
     }
 
-    // Once in PlayState, run the existing OS-level gameplay key test and exit.
+    // --- Story / Versus week menu: confirm current level (versus campaign) ---
+    if (Std.isOfType(state, StoryMenuState))
+    {
+      if (_step == 3 && sub == null)
+      {
+        TutorialInputDebugLog.debugSessionLog("HOF1", "AgentOsFlow.update", "at_storymenu_accept", {});
+        tapVK(0x0D, "ENTER");
+        _step = 4;
+        _nextAt = now + 0.85;
+      }
+      return;
+    }
+
+    // --- Gameplay: optional OS key smoke test (CI) or hand off to player (stay mode) ---
     if (Std.isOfType(state, PlayState))
     {
       if (_step == 5)
       {
-        TutorialInputDebugLog.debugSessionLog("HOF2", "AgentOsFlow.update", "at_playstate_trigger_os_test", {});
-        PlayState.agentVersusOsTestRequested = true;
-        _step = 6;
-        _nextAt = now + 0.5;
-      }
-      if (_step >= 6)
-      {
-        // Let PlayState own the rest (it exits the process).
+        if (_runGameplayOsTest)
+        {
+          TutorialInputDebugLog.debugSessionLog("HOF2", "AgentOsFlow.update", "at_playstate_trigger_os_test", {});
+          PlayState.agentVersusOsTestRequested = true;
+          _step = 6;
+          _nextAt = now + 0.5;
+        }
+        else
+        {
+          trace('[AgentOsFlow] Versus PlayState reached; automation disabled (stay mode).');
+          TutorialInputDebugLog.debugSessionLog("HOF2", "AgentOsFlow.update", "at_playstate_stay_mode", {});
+          enabled = false;
+          _step = 6;
+        }
       }
       return;
     }
@@ -174,14 +254,14 @@ class AgentOsFlow
 
   static inline function tapVK(vk:Int, name:String):Void
   {
-    // #region agent log
     tapVKDown(vk, name, FlxG.game.ticks / 1000.0);
-    // #endregion agent log
   }
 
   static inline function tapVKDown(vk:Int, name:String, now:Float):Void
   {
-    if (_pendingUpVK != -1) return; // avoid overlapping key presses
+    if (_pendingUpVK != -1)
+      return;
+
     var fg = WinInput.getForegroundWindowHandle();
     var sentDown = WinInput.keyDown(vk);
     var errDown = WinInput.getLastErrorCode();
@@ -200,4 +280,3 @@ class AgentOsFlow
     _pendingUpAt = now + 0.12;
   }
 }
-

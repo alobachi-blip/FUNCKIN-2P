@@ -1,6 +1,7 @@
 package funkin.util;
 
 import flixel.util.FlxSignal.FlxTypedSignal;
+import funkin.compat.WindowVSyncMode;
 
 using StringTools;
 
@@ -156,11 +157,15 @@ class WindowUtil
   public static function showError(name:String, desc:String):Void
   {
     #if (windows && cpp)
-    final handleVal:Float = lime.app.Application.current.window.nativeHandle;
-
-    final handlePtr:cpp.RawPointer<cpp.Void> = untyped __cpp__('(void*)(uintptr_t){0}', handleVal);
-
-    funkin.external.windows.WinAPI.showError(handlePtr, desc, name);
+    var w = lime.app.Application.current.window;
+    if (Reflect.hasField(w, "nativeHandle"))
+    {
+      final handleVal:Float = Reflect.field(w, "nativeHandle");
+      final handlePtr:cpp.RawPointer<cpp.Void> = untyped __cpp__('(void*)(uintptr_t){0}', handleVal);
+      funkin.external.windows.WinAPI.showError(handlePtr, desc, name);
+    }
+    else
+      w.alert(desc, name);
     #else
     lime.app.Application.current.window.alert(desc, name);
     #end
@@ -174,11 +179,15 @@ class WindowUtil
   public static function showWarning(name:String, desc:String):Void
   {
     #if (windows && cpp)
-    final handleVal:Float = lime.app.Application.current.window.nativeHandle;
-
-    final handlePtr:cpp.RawPointer<cpp.Void> = untyped __cpp__('(void*)(uintptr_t){0}', handleVal);
-
-    funkin.external.windows.WinAPI.showWarning(handlePtr, desc, name);
+    var w = lime.app.Application.current.window;
+    if (Reflect.hasField(w, "nativeHandle"))
+    {
+      final handleVal:Float = Reflect.field(w, "nativeHandle");
+      final handlePtr:cpp.RawPointer<cpp.Void> = untyped __cpp__('(void*)(uintptr_t){0}', handleVal);
+      funkin.external.windows.WinAPI.showWarning(handlePtr, desc, name);
+    }
+    else
+      w.alert(desc, name);
     #else
     lime.app.Application.current.window.alert(desc, name);
     #end
@@ -192,11 +201,15 @@ class WindowUtil
   public static function showInformation(name:String, desc:String):Void
   {
     #if (windows && cpp)
-    final handleVal:Float = lime.app.Application.current.window.nativeHandle;
-
-    final handlePtr:cpp.RawPointer<cpp.Void> = untyped __cpp__('(void*)(uintptr_t){0}', handleVal);
-
-    funkin.external.windows.WinAPI.showInformation(handlePtr, desc, name);
+    var w = lime.app.Application.current.window;
+    if (Reflect.hasField(w, "nativeHandle"))
+    {
+      final handleVal:Float = Reflect.field(w, "nativeHandle");
+      final handlePtr:cpp.RawPointer<cpp.Void> = untyped __cpp__('(void*)(uintptr_t){0}', handleVal);
+      funkin.external.windows.WinAPI.showInformation(handlePtr, desc, name);
+    }
+    else
+      w.alert(desc, name);
     #else
     lime.app.Application.current.window.alert(desc, name);
     #end
@@ -211,26 +224,25 @@ class WindowUtil
   public static function setDarkMode(window:lime.ui.Window, value:Bool):Void
   {
     #if (windows && cpp)
-    final handleVal:Float = window.nativeHandle;
-
-    final handlePtr:cpp.RawPointer<cpp.Void> = untyped __cpp__('(void*)(uintptr_t){0}', handleVal);
-
-    funkin.external.windows.WinAPI.setDarkMode(handlePtr, value);
+    if (Reflect.hasField(window, "nativeHandle"))
+    {
+      final handleVal:Float = Reflect.field(window, "nativeHandle");
+      final handlePtr:cpp.RawPointer<cpp.Void> = untyped __cpp__('(void*)(uintptr_t){0}', handleVal);
+      funkin.external.windows.WinAPI.setDarkMode(handlePtr, value);
+    }
     #end
   }
 
-  public static function setVSyncMode(value:lime.ui.WindowVSyncMode):Void
+  public static function setVSyncMode(value:WindowVSyncMode):Void
   {
     // vsync crap dont worky on mac rn derp
     #if !mac
-    var res:Bool = FlxG.stage.application.window.setVSyncMode(value);
-
-    // SDL_GL_SetSwapInterval returns the value we assigned on success, https://wiki.libsdl.org/SDL2/SDL_GL_GetSwapInterval#return-value.
-    // In lime, we can compare this to the original value to get a boolean.
-    if (!res)
+    var window = FlxG.stage.application.window;
+    // Lime 8.3.1 has no setVSyncMode; use frameRate. Newer Lime would use window.setVSyncMode(value).
+    switch (value)
     {
-      trace('Failed to set VSync mode to ' + value);
-      FlxG.stage.application.window.setVSyncMode(lime.ui.WindowVSyncMode.OFF);
+      case OFF: window.frameRate = 1000;
+      case ON, ADAPTIVE: window.frameRate = 60;
     }
     #end
   }

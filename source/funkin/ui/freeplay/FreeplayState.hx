@@ -2795,6 +2795,8 @@ class FreeplayState extends MusicBeatSubState
           targetInstrumental: targetInstId,
           practiceMode: false,
           minimalMode: false,
+          // 雙人對戰：Freeplay 選歌後按住 Alt 再確認即可 VS 2P（1P 方向鍵/DFJK，2P WASD）
+          versusMode: FlxG.keys.pressed.ALT,
 
           #if FEATURE_DEBUG_FUNCTIONS
           botPlayMode: FlxG.keys.pressed.SHIFT, mirrored: FlxG.keys.pressed.CONTROL,

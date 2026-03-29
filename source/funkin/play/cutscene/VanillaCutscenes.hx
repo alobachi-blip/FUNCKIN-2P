@@ -17,6 +17,9 @@ class VanillaCutscenes
   static var blackScreen:FlxSprite;
 
   static final TWEEN_DURATION:Float = 2.0;
+  /** Max duration (seconds) for the horror start cutscene; cutscene auto-ends after this. */
+  static final MAX_CUTSCENE_DURATION:Float = 5.0;
+  static var _horrorCutsceneEnded:Bool = false;
 
   /**
    * Plays the cutscene that appears at the start of Winter Horrorland.
@@ -24,6 +27,7 @@ class VanillaCutscenes
    */
   public static function playHorrorStartCutscene():Void
   {
+    _horrorCutsceneEnded = false;
     PlayState.instance.isInCutscene = true;
     PlayState.instance.camHUD.visible = false;
 
@@ -32,10 +36,26 @@ class VanillaCutscenes
     blackScreen.zIndex = 1000000;
     PlayState.instance.add(blackScreen);
 
+    // Cap cutscene duration; force end after MAX_CUTSCENE_DURATION.
+    new FlxTimer().start(MAX_CUTSCENE_DURATION, function(_)
+    {
+      if (_horrorCutsceneEnded) return;
+      _horrorCutsceneEnded = true;
+      if (blackScreen != null && blackScreen.exists)
+      {
+        PlayState.instance.remove(blackScreen);
+        blackScreen = null;
+      }
+      PlayState.instance.camHUD.visible = true;
+      PlayState.instance.camHUD.alpha = 1.0;
+      trace('Horror cutscene max duration reached, starting countdown');
+      PlayState.instance.startCountdown();
+    });
+
     new FlxTimer().start(0.1, function(_)
     {
       trace('Playing horrorland cutscene...');
-      PlayState.instance.remove(blackScreen);
+      if (blackScreen != null && blackScreen.exists) PlayState.instance.remove(blackScreen);
 
       // Force set the camera position and zoom.
       PlayState.instance.cameraFollowPoint.setPosition(400, -2050);
@@ -46,6 +66,8 @@ class VanillaCutscenes
       HapticUtil.vibrate(0.1, 0.5, 1, 1);
       FunkinSound.playOnce(Paths.sound('Lights_Turn_On'), function()
       {
+        if (_horrorCutsceneEnded) return;
+        _horrorCutsceneEnded = true;
         // Fade in the HUD.
         trace('SFX done...');
         PlayState.instance.camHUD.visible = true;

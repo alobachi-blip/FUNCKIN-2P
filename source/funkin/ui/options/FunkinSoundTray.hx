@@ -26,24 +26,32 @@ class FunkinSoundTray extends FlxSoundTray
     super();
     removeChildren();
 
-    var bg:Bitmap = new Bitmap(Assets.getBitmapData(Paths.image("soundtray/volumebox")));
-    bg.scaleX = graphicScale;
-    bg.scaleY = graphicScale;
-    bg.smoothing = true;
-    addChild(bg);
+    var volumeBoxPath:String = Paths.image("soundtray/volumebox");
+    if (Assets.exists(volumeBoxPath, IMAGE))
+    {
+      var bg:Bitmap = new Bitmap(Assets.getBitmapData(volumeBoxPath));
+      bg.scaleX = graphicScale;
+      bg.scaleY = graphicScale;
+      bg.smoothing = true;
+      addChild(bg);
+    }
 
     y = -height;
     visible = false;
 
     // makes an alpha'd version of all the bars (bar_10.png)
-    var backingBar:Bitmap = new Bitmap(Assets.getBitmapData(Paths.image("soundtray/bars_10")));
-    backingBar.x = 9;
-    backingBar.y = 5;
-    backingBar.scaleX = graphicScale;
-    backingBar.scaleY = graphicScale;
-    backingBar.smoothing = true;
-    addChild(backingBar);
-    backingBar.alpha = 0.4;
+    var backingBarPath:String = Paths.image("soundtray/bars_10");
+    if (Assets.exists(backingBarPath, IMAGE))
+    {
+      var backingBar:Bitmap = new Bitmap(Assets.getBitmapData(backingBarPath));
+      backingBar.x = 9;
+      backingBar.y = 5;
+      backingBar.scaleX = graphicScale;
+      backingBar.scaleY = graphicScale;
+      backingBar.smoothing = true;
+      addChild(backingBar);
+      backingBar.alpha = 0.4;
+    }
 
     // clear the bars array entirely, it was initialized
     // in the super class
@@ -53,7 +61,9 @@ class FunkinSoundTray extends FlxSoundTray
     // we are trying to get assets bars_1-10
     for (i in 1...11)
     {
-      var bar:Bitmap = new Bitmap(Assets.getBitmapData(Paths.image("soundtray/bars_" + i)));
+      var barPath:String = Paths.image("soundtray/bars_" + i);
+      if (!Assets.exists(barPath, IMAGE)) continue;
+      var bar:Bitmap = new Bitmap(Assets.getBitmapData(barPath));
       bar.x = 9;
       bar.y = 5;
       bar.scaleX = graphicScale;

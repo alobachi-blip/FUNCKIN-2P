@@ -49,6 +49,8 @@ import funkin.mobile.util.InAppPurchasesUtil;
 @:nullSafety
 class MainMenuState extends MusicBeatState
 {
+  // --- Agent debug: print navigation to console (DOS) ---
+  var _agentDebugLastMenuItem:String = "";
   var menuItems:Null<MenuTypedList<AtlasMenuItem>>;
 
   var bg:Null<FlxSprite>;
@@ -412,6 +414,19 @@ class MainMenuState extends MusicBeatState
   {
     if (#if mobile ControlsHandler.usingExternalInputDevice #else true #end) camFollow.setPosition(selected.getGraphicMidpoint().x,
       selected.getGraphicMidpoint().y);
+
+    // #region agent log
+    var name:String = '';
+    try name = cast(selected, AtlasMenuItem).name catch (_:Dynamic) {}
+    if (name == '') try name = Reflect.field(selected, 'name') catch (_:Dynamic) {}
+    if (name == '') name = Std.string(selected);
+    if (name != _agentDebugLastMenuItem)
+    {
+      _agentDebugLastMenuItem = name;
+      trace('[AgentNav] MainMenuState selection=' + name);
+      funkin.util.TutorialInputDebugLog.debugSessionLog("HNAV", "MainMenuState.onMenuItemChange", "mainmenu_selection", {selection: name});
+    }
+    // #endregion agent log
   }
 
   #if FEATURE_OPEN_URL

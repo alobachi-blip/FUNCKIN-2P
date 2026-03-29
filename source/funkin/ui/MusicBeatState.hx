@@ -169,6 +169,11 @@ class MusicBeatState extends FlxTransitionableState implements IEventHandler
 
   override function update(elapsed:Float)
   {
+    #if (windows && cpp && sys)
+    // Run before super so injected keys are visible to this frame's Flixel input + substates.
+    funkin.util.AgentOsFlow.update();
+    #end
+
     super.update(elapsed);
 
     dispatchEvent(new UpdateScriptEvent(elapsed));

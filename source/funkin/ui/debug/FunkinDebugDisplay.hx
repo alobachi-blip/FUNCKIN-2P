@@ -150,7 +150,7 @@ class FunkinDebugDisplay extends Sprite
   override function __enterFrame(deltaTime:Int):Void
   {
     #if cpp
-    final currentTime:Float = lime._internal.backend.native.NativeCFFI.lime_sdl_get_ticks();
+    final currentTime:Float = lime.system.System.getTimer();
     #elseif html5
     final currentTime:Float = js.Browser.window.performance.now();
     #else

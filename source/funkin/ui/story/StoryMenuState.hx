@@ -21,6 +21,8 @@ import funkin.save.Save;
 import funkin.save.Save.SaveScoreData;
 import funkin.ui.mainmenu.MainMenuState;
 import funkin.ui.MusicBeatState;
+import funkin.ui.story.VersusOpponentSelectSubState;
+import funkin.ui.story.VersusCharacterSelectSubState;
 import funkin.ui.transition.LoadingState;
 import funkin.ui.transition.stickers.StickerSubState;
 import funkin.util.MathUtil;
@@ -115,13 +117,17 @@ class StoryMenuState extends MusicBeatState
   static var rememberedLevelId:Null<String> = null;
   static var rememberedDifficulty:Null<String> = Constants.DEFAULT_DIFFICULTY;
 
-  public function new(?stickers:StickerSubState = null)
+  public function new(?stickers:StickerSubState = null, ?initialLevelId:String = null)
   {
     super();
 
     if (stickers?.members != null)
     {
       stickerSubState = stickers;
+    }
+    if (initialLevelId != null)
+    {
+      rememberedLevelId = initialLevelId;
     }
   }
 
@@ -611,6 +617,60 @@ class StoryMenuState extends MusicBeatState
 
     Highscore.talliesLevel = new funkin.Highscore.Tallies();
 
+    if (currentLevelId == 'versus')
+    {
+      openVersusOpponentSelect(targetSong);
+    }
+    else
+    {
+      startPlayStateTimer(targetSong, false);
+    }
+  }
+
+  /**
+   * Reset the Story Menu UI to allow re-selection after cancelling a versus substate.
+   */
+  function cancelVersusSelect():Void
+  {
+    selectedLevel = false;
+    currentLevelTitle.isFlashing = false;
+    for (prop in levelProps.members)
+      prop.dance();
+  }
+
+  /**
+   * Open the VS-CPU / VS-2P picker, then chain to the character select.
+   */
+  function openVersusOpponentSelect(targetSong:Song):Void
+  {
+    openSubState(new VersusOpponentSelectSubState(
+      function(versus2p:Bool)
+      {
+        openVersusCharacterSelect(targetSong, versus2p);
+      },
+      cancelVersusSelect
+    ));
+  }
+
+  /**
+   * Open the character select (placeholder), then start the game.
+   */
+  function openVersusCharacterSelect(targetSong:Song, versus2p:Bool):Void
+  {
+    openSubState(new VersusCharacterSelectSubState(
+      function()
+      {
+        startPlayStateTimer(targetSong, versus2p);
+      },
+      cancelVersusSelect
+    ));
+  }
+
+  /**
+   * Fade to black and load PlayState. Extracted so versus substates can call it too.
+   */
+  function startPlayStateTimer(targetSong:Song, versusMode:Bool):Void
+  {
     new FlxTimer().start(1, function(tmr:FlxTimer)
     {
       #if mobile
@@ -627,7 +687,8 @@ class StoryMenuState extends MusicBeatState
         LoadingState.loadPlayState({
           targetSong: targetSong,
           targetDifficulty: PlayStatePlaylist.campaignDifficulty,
-          targetVariation: targetVariation
+          targetVariation: targetVariation,
+          versusMode: versusMode
         }, true);
       });
     });

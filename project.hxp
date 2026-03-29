@@ -184,7 +184,7 @@ class Project extends HXProject
   /**
    * The songs whose audio files should be embedded inside the executable.
    */
-  static final EMBED_SONGS_AUDIO:Array<String> = ["spaghetti"];
+  static final EMBED_SONGS_AUDIO:Array<String> = [];
 
   //
   // BUILD FLAGS
@@ -909,8 +909,9 @@ class Project extends HXProject
     // Debug editors aren't built to work on web or mobile right now.
     FEATURE_DEBUG_MENU.apply(this, !(isWeb() || isMobile()));
     FEATURE_ANIMATION_EDITOR.apply(this, !(isWeb() || isMobile()));
-    FEATURE_CHART_EDITOR.apply(this, !(isWeb() || isMobile()));
-    FEATURE_STAGE_EDITOR.apply(this, !(isWeb() || isMobile()));
+    // Disabled when assets/exclude XML for editors are missing (use full Funkin.assets for editors)
+    FEATURE_CHART_EDITOR.apply(this, false);
+    FEATURE_STAGE_EDITOR.apply(this, false);
     FEATURE_HAXEUI.apply(this, FEATURE_ANIMATION_EDITOR.isEnabled(this)
       || FEATURE_CHART_EDITOR.isEnabled(this)
       || FEATURE_STAGE_EDITOR.isEnabled(this));
@@ -1202,13 +1203,14 @@ class Project extends HXProject
 
     @:nullSafety(Off)
     {
-      if (config.get('android.application').xmlChildren != null)
+      var app = config.get('android.application');
+      if (app != null)
       {
-        config.get('android.application').xmlChildren.push(Printer.print(modsFolderProvider, true));
-      }
-      else
-      {
-        config.get('android.application').xmlChildren = [Printer.print(modsFolderProvider, true)];
+        var children = Reflect.field(app, "xmlChildren");
+        if (children != null)
+          (cast children : Array<Dynamic>).push(Printer.print(modsFolderProvider, true));
+        else
+          Reflect.setField(app, "xmlChildren", [Printer.print(modsFolderProvider, true)]);
       }
     }
 
@@ -1256,13 +1258,14 @@ class Project extends HXProject
 
     @:nullSafety(Off)
     {
-      if (config.get('android.activity').xmlChildren != null)
+      var activity = config.get('android.activity');
+      if (activity != null)
       {
-        config.get('android.activity').xmlChildren.push(Printer.print(intentFilter, true));
-      }
-      else
-      {
-        config.get('android.activity').xmlChildren = [Printer.print(intentFilter, true)];
+        var children = Reflect.field(activity, "xmlChildren");
+        if (children != null)
+          (cast children : Array<Dynamic>).push(Printer.print(intentFilter, true));
+        else
+          Reflect.setField(activity, "xmlChildren", [Printer.print(intentFilter, true)]);
       }
     }
 
@@ -1615,8 +1618,10 @@ class Project extends HXProject
 
     if (isAndroid())
     {
-      // Adaptive icons
-      adaptiveIcon = new AdaptiveIcon('art/icons/android/', true);
+      // Adaptive icons (Lime 8.3.1 may not have AdaptiveIcon; set via Reflect if available)
+      var iconClass = Type.resolveClass("lime.tools.AdaptiveIcon");
+      if (iconClass != null)
+        Reflect.setField(this, "adaptiveIcon", Type.createInstance(iconClass, ['art/icons/android/', true]));
     }
     else if (isIOS())
     {
@@ -1923,7 +1928,7 @@ class Project extends HXProject
 
     if (padName != null && isBundle())
     {
-      asset.deliveryPackName = padName;
+      Reflect.setField(asset, "deliveryPackName", padName);
     }
 
     this.assets.push(asset);

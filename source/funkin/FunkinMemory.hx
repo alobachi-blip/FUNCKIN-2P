@@ -342,6 +342,12 @@ class FunkinMemory
       return;
     }
 
+    if (!Assets.exists(key, AssetType.SOUND) && !Assets.exists(key, AssetType.MUSIC))
+    {
+      FlxG.log.warn('Sound asset not found, skipping cache: $key');
+      return;
+    }
+
     var sound:Null<Sound> = Assets.getSound(key, true);
     if (sound == null) return;
     else
@@ -355,6 +361,12 @@ class FunkinMemory
   public static function permanentCacheSound(key:String):Void
   {
     if (permanentCachedSounds.exists(key)) return;
+
+    if (!Assets.exists(key, AssetType.SOUND) && !Assets.exists(key, AssetType.MUSIC))
+    {
+      FlxG.log.warn('Sound asset not found, skipping permanent cache: $key');
+      return;
+    }
 
     var sound:Null<Sound> = Assets.getSound(key, true);
     if (sound == null) return;

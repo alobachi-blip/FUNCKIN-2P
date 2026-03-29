@@ -925,7 +925,13 @@ class FunkinPreloader extends FlxBasePreloader
    */
   function isLandscapeFlipped():Bool
   {
-    return lime.system.System.getDisplayOrientation(0) == DISPLAY_ORIENTATION_LANDSCAPE_FLIPPED;
+    var sys = lime.system.System;
+    if (!Reflect.hasField(sys, "getDisplayOrientation")) return false;
+    var getOrient = Reflect.field(sys, "getDisplayOrientation");
+    if (!Reflect.isFunction(getOrient)) return false;
+    var orientation:Int = Reflect.callMethod(sys, getOrient, [0]);
+    var landscapeFlipped:Dynamic = Reflect.field(sys, "DISPLAY_ORIENTATION_LANDSCAPE_FLIPPED");
+    return orientation == (landscapeFlipped != null ? landscapeFlipped : 3);
   }
 
   function immediatelyStartGame():Void
