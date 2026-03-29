@@ -5,6 +5,7 @@ import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import funkin.audio.FunkinSound;
 import funkin.ui.MusicBeatSubState;
+import funkin.util.logging.VersusFlowLog;
 import funkin.Paths;
 
 /**
@@ -56,12 +57,14 @@ class VersusCharacterSelectSubState extends MusicBeatSubState
     if (controls.ACCEPT_P)
     {
       FunkinSound.playOnce(Paths.sound('confirmMenu'));
+      VersusFlowLog.log("versus_character_placeholder_confirm", { note: "default_song_characters" });
       onConfirm();
       close();
     }
     if (controls.BACK_P)
     {
       FunkinSound.playOnce(Paths.sound('cancelMenu'));
+      VersusFlowLog.log("versus_character_placeholder_cancelled", {});
       onBack();
       close();
     }

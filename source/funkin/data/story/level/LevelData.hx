@@ -43,6 +43,15 @@ typedef LevelData =
   var visible:Bool;
 
   /**
+   * If true, this week appears only when entering from the main-menu Versus entry,
+   * not in standard Story Mode week list.
+   * @default `false`
+   */
+  @:default(false)
+  @:optional
+  var versusLobbyOnly:Bool;
+
+  /**
    * The list of song IDs included in this level.
    */
   @:default(['bopeebo'])

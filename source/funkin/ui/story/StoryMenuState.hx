@@ -21,10 +21,10 @@ import funkin.save.Save;
 import funkin.save.Save.SaveScoreData;
 import funkin.ui.mainmenu.MainMenuState;
 import funkin.ui.MusicBeatState;
-import funkin.ui.story.VersusOpponentSelectSubState;
 import funkin.ui.story.VersusCharacterSelectSubState;
 import funkin.ui.transition.LoadingState;
 import funkin.ui.transition.stickers.StickerSubState;
+import funkin.util.logging.VersusFlowLog;
 import funkin.util.MathUtil;
 import funkin.util.SwipeUtil;
 import funkin.util.TouchUtil;
@@ -50,6 +50,12 @@ class StoryMenuState extends MusicBeatState
 
   var exitingMenu:Bool = false;
   var selectedLevel:Bool = false;
+
+  /**
+   * True when opened from main-menu Versus (`initialLevelId == 'versus'`).
+   * Versus-only weeks appear only in this lobby.
+   */
+  var isVersusLobby:Bool = false;
 
   //
   // RENDER OBJECTS
@@ -120,6 +126,7 @@ class StoryMenuState extends MusicBeatState
   public function new(?stickers:StickerSubState = null, ?initialLevelId:String = null)
   {
     super();
+    isVersusLobby = initialLevelId == 'versus';
 
     if (stickers?.members != null)
     {
@@ -138,12 +145,13 @@ class StoryMenuState extends MusicBeatState
     levelList = LevelRegistry.instance.listSortedLevelIds();
     levelList = levelList.filter(function(id)
     {
-      var levelData = LevelRegistry.instance.fetchEntry(id);
-      if (levelData == null) return false;
-
-      return levelData.isVisible();
+      var level = LevelRegistry.instance.fetchEntry(id);
+      if (level == null || !level.isVisible()) return false;
+      if (isVersusLobby) return level.isVersusLobbyOnly();
+      return !level.isVersusLobbyOnly();
     });
-    if (levelList.length == 0) levelList = ['tutorial']; // Make sure there's at least one level to display.
+    if (levelList.length == 0)
+      levelList = isVersusLobby ? ['versus'] : ['tutorial'];
 
     difficultySprites = new Map<String, FlxSprite>();
 
@@ -246,8 +254,18 @@ class StoryMenuState extends MusicBeatState
   {
     if (rememberedLevelId != null)
     {
-      currentLevelId = rememberedLevelId;
+      var memId:Null<String> = rememberedLevelId;
+      var memLevel = memId != null ? LevelRegistry.instance.fetchEntry(memId) : null;
+      if (memLevel != null && !isVersusLobby && memLevel.isVersusLobbyOnly())
+        memId = null;
+      else if (memLevel != null && isVersusLobby && !memLevel.isVersusLobbyOnly())
+        memId = null;
+      if (memId != null && levelList.indexOf(memId) >= 0)
+        currentLevelId = memId;
     }
+    if (levelList.indexOf(currentLevelId) < 0)
+      currentLevelId = levelList[0];
+
     if (rememberedDifficulty != null)
     {
       currentDifficultyId = rememberedDifficulty;
@@ -617,12 +635,25 @@ class StoryMenuState extends MusicBeatState
 
     Highscore.talliesLevel = new funkin.Highscore.Tallies();
 
-    if (currentLevelId == 'versus')
+    VersusFlowLog.log("story_confirm_level", {
+      levelId: currentLevelId,
+      levelName: currentLevel.getTitle(),
+      firstSongId: targetSongId,
+      menuContext: isVersusLobby ? "versus_main_menu" : "story_main_menu",
+      opensVersusPickers: currentLevel.isVersusLobbyOnly(),
+    });
+
+    if (currentLevel.isVersusLobbyOnly())
     {
-      openVersusOpponentSelect(targetSong);
+      VersusFlowLog.log("versus_lobby_force_2p", {
+        levelId: currentLevelId,
+        firstSongId: targetSongId,
+      });
+      openVersusCharacterSelect(targetSong, true);
     }
     else
     {
+      VersusFlowLog.log("story_skip_versus_pickers", { reason: "not_versus_lobby_week", levelId: currentLevelId });
       startPlayStateTimer(targetSong, false);
     }
   }
@@ -636,20 +667,6 @@ class StoryMenuState extends MusicBeatState
     currentLevelTitle.isFlashing = false;
     for (prop in levelProps.members)
       prop.dance();
-  }
-
-  /**
-   * Open the VS-CPU / VS-2P picker, then chain to the character select.
-   */
-  function openVersusOpponentSelect(targetSong:Song):Void
-  {
-    openSubState(new VersusOpponentSelectSubState(
-      function(versus2p:Bool)
-      {
-        openVersusCharacterSelect(targetSong, versus2p);
-      },
-      cancelVersusSelect
-    ));
   }
 
   /**

@@ -11,6 +11,7 @@ import funkin.graphics.FunkinSprite;
 import funkin.graphics.shaders.ScreenWipeShader;
 import funkin.play.PlayState;
 import funkin.play.PlayStatePlaylist;
+import funkin.util.logging.VersusFlowLog;
 import funkin.play.song.Song.SongDifficulty;
 import funkin.play.stage.Stage;
 import haxe.io.Path;
@@ -225,6 +226,14 @@ class LoadingState extends MusicBeatSubState
    */
   public static function loadPlayState(params:PlayStateParams, shouldStopMusic = false, asSubState = false, ?onConstruct:PlayState->Void):Void
   {
+    VersusFlowLog.log("loading_playstate", {
+      songId: params.targetSong != null ? params.targetSong.id : "null",
+      versusMode: params.versusMode ?? false,
+      twoHumanStrumlines: params.versusMode ?? false,
+      p1WhenVersus: "WASD_Duo_scheme",
+      p2WhenVersus: (params.versusMode ?? false) ? "arrow_keys_direct" : "bot_or_single_player",
+    });
+
     var daChart:Null<SongDifficulty> = params.targetSong?.getDifficulty(params.targetDifficulty ?? Constants.DEFAULT_DIFFICULTY,
       params.targetVariation ?? Constants.DEFAULT_VARIATION);
 

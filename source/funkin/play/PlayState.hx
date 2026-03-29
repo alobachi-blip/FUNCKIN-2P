@@ -33,6 +33,7 @@ import funkin.graphics.FunkinCamera;
 import funkin.graphics.FunkinSprite;
 import funkin.Highscore.Tallies;
 import funkin.input.PreciseInputManager;
+import funkin.util.logging.VersusFlowLog;
 import funkin.modding.events.ScriptEvent;
 import funkin.api.newgrounds.Events;
 import funkin.modding.events.ScriptEventDispatcher;
@@ -1001,6 +1002,14 @@ class PlayState extends MusicBeatSubState
     super.create();
 
     if (versusMode) applyVersus1PKeys();
+
+    VersusFlowLog.log("playstate_after_create", {
+      songId: currentSong.id,
+      versusMode: versusMode,
+      twoHumanControlsActive: versusMode,
+      p1NoteKeys: versusMode ? "WASD" : "default_solo_scheme",
+      p2NoteKeys: versusMode ? "arrow_keys" : "N/A_right_side_cpu_or_unbound",
+    });
 
     leftWatermarkText.cameras = [camHUD];
     rightWatermarkText.cameras = [camHUD];
@@ -2881,6 +2890,17 @@ class PlayState extends MusicBeatSubState
    */
   function p2GhostNoteMiss(direction:NoteDirection):Void
   {
+    #if FEATURE_DEBUG_FUNCTIONS
+    if (versusMode)
+    {
+      VersusFlowLog.log("versus_p2_ghost_press", {
+        songId: currentSong.id,
+        dir: direction.name,
+        songPositionMs: Conductor.instance.songPosition,
+      });
+    }
+    #end
+
     opponentSongScore -= 10;
     if (opponentSongScore < 0) opponentSongScore = 0;
 
@@ -2941,8 +2961,22 @@ class PlayState extends MusicBeatSubState
         if (versusMode)
         {
           var diff:Float = Conductor.instance.songPosition - note.noteData.time;
-          opponentSongScore += Scoring.scoreNote(Std.int(Math.abs(diff)));
+          var diffI:Int = Std.int(diff);
+          var scoreP2:Int = Scoring.scoreNote(Std.int(Math.abs(diff)));
+          opponentSongScore += scoreP2;
           opponentHealth = Math.min(opponentHealth + 0.023 * Constants.HEALTH_MAX, Constants.HEALTH_MAX);
+
+          #if FEATURE_DEBUG_FUNCTIONS
+          VersusFlowLog.log("versus_p2_note_hit", {
+            songId: currentSong.id,
+            side: "p2",
+            dir: note.noteData.getDirectionName(),
+            judgement: Scoring.judgeNote(diffI, PBOT1),
+            noteDiffMs: diffI,
+            songPositionMs: Conductor.instance.songPosition,
+            score: scoreP2,
+          });
+          #end
         }
 
         opponentStrumline.hitNote(note);
@@ -3291,6 +3325,21 @@ class PlayState extends MusicBeatSubState
 
     // Calling event.cancelEvent() skips all the other logic! Neat!
     if (event.eventCanceled) return;
+
+    #if FEATURE_DEBUG_FUNCTIONS
+    if (versusMode)
+    {
+      VersusFlowLog.log("versus_p1_note_hit", {
+        songId: currentSong.id,
+        dir: note.noteData.getDirectionName(),
+        judgement: daRating,
+        noteDiffMs: noteDiff,
+        songPositionMs: Conductor.instance.songPosition,
+        score: score,
+      });
+    }
+    #end
+
     // Display the hit on the strums
     playerStrumline.hitNote(note, !event.isComboBreak);
     if (event.doesNotesplash) playerStrumline.playNoteSplash(note.noteData.getDirection());
@@ -3807,6 +3856,7 @@ class PlayState extends MusicBeatSubState
               targetDifficulty: PlayStatePlaylist.campaignDifficulty,
               targetVariation: targetVariation,
               cameraFollowPoint: cameraFollowPoint.getPosition(),
+              versusMode: versusMode,
             });
           });
         }
@@ -3824,6 +3874,7 @@ class PlayState extends MusicBeatSubState
             targetDifficulty: PlayStatePlaylist.campaignDifficulty,
             targetVariation: targetVariation,
             cameraFollowPoint: cameraFollowPoint.getPosition(),
+            versusMode: versusMode,
           });
         }
       }

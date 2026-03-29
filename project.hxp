@@ -604,6 +604,21 @@ class Project extends HXProject
   }
 
   /**
+   * Local wall-clock stamp for `meta.version` build metadata (YYYYMMDD-HHMMSS).
+   */
+  function formatBuildTimestamp():String
+  {
+    var d:Date = Date.now();
+
+    inline function pad2(n:Int):String
+    {
+      return (n < 10 ? "0" : "") + Std.string(n);
+    }
+
+    return '${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}';
+  }
+
+  /**
    * Apply basic project metadata, such as the game title and version number,
    * as well as info like the package name and company (used by various app stores).
    */
@@ -616,7 +631,7 @@ class Project extends HXProject
     // But keeping incase anybody source-modding ever does add spaces
     if (isIOS()) this.meta.title = ~/ /ig.replace(TITLE_MOBILE, "\u2002");
 
-    this.meta.version = VERSION;
+    this.meta.version = VERSION + "+" + formatBuildTimestamp();
     this.meta.packageName = PACKAGE_NAME;
     this.meta.company = COMPANY;
 

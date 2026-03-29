@@ -106,6 +106,14 @@ class Level implements IRegistryEntry<LevelData>
   }
 
   /**
+   * Whether this week is restricted to the main-menu Versus lobby (not standard Story list).
+   */
+  public function isVersusLobbyOnly():Bool
+  {
+    return _data.versusLobbyOnly;
+  }
+
+  /**
    * Build a sprite for the background of the level.
    * Can be overriden by ScriptedLevel. Not used if `isBackgroundSimple` returns true.
    * @return The constructed sprite
