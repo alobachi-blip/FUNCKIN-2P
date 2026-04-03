@@ -22,6 +22,9 @@ NewgroundsCredentials.hx
 .env
 *.keystore
 
+# Local GitHub PAT for LFS/push scripts (never commit)
+tools/github-pat.local
+
 # Exclude JS stuff
 node_modules/
 package.json
