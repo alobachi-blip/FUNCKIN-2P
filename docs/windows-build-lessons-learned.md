@@ -66,3 +66,13 @@
 ---
 
 *最後更新：對應一次成功建置與上述環境整理（2026-04-04）。*
+
+---
+
+## 附錄：本機已建立的還原參考
+
+- **Git（遊戲原始碼）**：annotated tag **`restore/windows-build-ok-2026-04-04`**，指向包含本文件的 commit。還原範例：  
+  `git checkout restore/windows-build-ok-2026-04-04`
+- **Windows 系統還原點**：需在**以系統管理員身分執行**的 PowerShell 中建立，例如：  
+  `Checkpoint-Computer -Description "Funkin build OK 2026-04-04" -RestorePointType MODIFY_SETTINGS`  
+  一般權限會出現 Access denied，屬正常。
